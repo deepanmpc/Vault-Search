@@ -12,6 +12,11 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+// Asset URLs come back as /api/assets/...; the axios baseURL already ends with /api.
+export function apiPath(url) {
+  return String(url ?? '').replace(/^\/api(?=\/)/, '');
+}
+
 // Every failure the UI sees has this shape, even a network failure.
 export class ApiError extends Error {
   constructor({ code, message, details, status }) {

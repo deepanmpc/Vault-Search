@@ -52,6 +52,50 @@ export function validateMember(values) {
   });
 }
 
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 30;
+
+function titleError(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return 'Title is required.';
+  if (text.length > 150) return 'Title must be 150 characters or fewer.';
+  return null;
+}
+
+function tagsError(tags = []) {
+  if (!Array.isArray(tags) || tags.length === 0) return null;
+  if (tags.length > MAX_TAGS) return `Use at most ${MAX_TAGS} tags.`;
+  if (tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+    return `Each tag must be at most ${MAX_TAG_LENGTH} characters.`;
+  }
+  return null;
+}
+
+export function validateNote(values) {
+  const content = String(values.content ?? '').trim();
+
+  return compact({
+    title: titleError(values.title),
+    content: !content
+      ? 'Content is required.'
+      : content.length > 20000
+        ? 'Content must be 20,000 characters or fewer.'
+        : null,
+    tags: tagsError(values.tags),
+  });
+}
+
+export function validateAssetMeta(values) {
+  const description = String(values.description ?? '').trim();
+
+  return compact({
+    title: titleError(values.title),
+    description:
+      description.length > 1000 ? 'Description must be 1,000 characters or fewer.' : null,
+    tags: tagsError(values.tags),
+  });
+}
+
 // Server details are [{ path, message }]. The form only needs the field name.
 export function mapServerErrors(error) {
   const failures = {};

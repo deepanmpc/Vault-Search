@@ -30,6 +30,14 @@ export function FormField({
         >
           {children}
         </select>
+      ) : as === 'textarea' ? (
+        <textarea
+          id={id}
+          className={`${controlClass} min-h-24 resize-y`}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
+          {...controlProps}
+        />
       ) : (
         <input
           id={id}

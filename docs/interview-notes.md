@@ -692,6 +692,117 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 8 — Asset management UI
+
+### Strong points (say these)
+
+1. **Protected media never becomes a public URL.** `<img src>` cannot send an Authorization header,
+   so `useAuthedObjectUrl` fetches the file with Axios as a blob, creates an object URL and revokes
+   it on cleanup. Thumbnails, image previews, PDFs and text files all use the same hook.
+
+2. **Uploads run one at a time with per-file state.** `UploadDropzone` keeps a queue and a single
+   worker, so three dropped files show three progress bars instead of competing for bandwidth.
+   A rejected file gets its own error and never enters the queue.
+
+3. **The client repeats the server's file rules.** `uploadRules.js` has the same extension → MIME
+   map and 10 MB cap as multer. A bad file is rejected before the request; the server still checks
+   it again. I verified both paths: the browser refused `.exe` and a 12 MB PNG, and `curl` got
+   `415` and `413` when it bypassed the UI.
+
+4. **Polling is scoped and self-stopping.** `usePollAssets` repeats the current list request every
+   2 s while a visible asset is pending or processing, slows to 5 s after a minute, and stops when
+   nothing is active. It clears its timer on unmount. A failed background poll does not replace a
+   readable page with an error.
+
+5. **Only delete is optimistic.** The card disappears at once, but the previous list and total are
+   kept in a snapshot. If the request fails, both are restored. I tested the rollback by stopping
+   the API mid-delete: the card came back and the row stayed in Mongo.
+
+6. **Status is not colour alone.** `StatusBadge` pairs each state with a word, a glyph and a
+   colour, so pending, processing, ready and failed stay distinguishable without colour vision.
+
+7. **Tags are normalised in one component.** `TagInput` lowercases, trims, de-duplicates, splits a
+   pasted `one, two` into two chips, and enforces the same 10 tags × 30 characters as zod.
+   Backspace removes the last chip; Enter or comma adds one.
+
+8. **The detail page previews each type properly.** Images use the full file, PDFs use an
+   `<object>` with a new-tab link, text documents are read from the blob, and notes render their
+   stored body. The edit form saves title, description and tags and keeps the note body that the
+   PATCH response omits.
+
+9. **Filters and counts are server-side.** Type, status and tag go to `GET /assets`; the tag input
+   is debounced so typing does not fire a request per key. Stats come from `/stats` and refresh
+   when the last job settles.
+
+10. **The note dialog is a real form.** Native `<dialog>` gives focus trapping and Escape; empty
+    submits show inline errors; the title field takes focus; the dialog refuses to close while the
+    save is in flight.
+
+### Real bugs found and fixed
+
+- **A pasted `release, search` became one tag with a comma.** The keydown handler split on comma,
+  but a paste never fires a comma key. `addTag` now splits the whole string, so paste and typing
+  behave the same.
+- **The hidden file input was a second tab stop.** The accessibility tree showed both "Choose
+  Files" and "Choose files". The input is now `tabIndex={-1}` and `aria-hidden`, and the visible
+  button is the only keyboard path.
+- **Two 404 console errors on every page load.** There was no favicon, so the browser asked for
+  `/favicon.ico`. An inline SVG favicon removed the errors; a fresh reload now logs only the two
+  React Router future-flag warnings.
+- **The PDF preview was blank in the packaged browser.** The blob and `<object>` were correct, but
+  this Chromium build does not paint the PDF plugin. I added an "Open the PDF in a new tab" link
+  under the viewer; the inline viewer still works in normal browsers.
+- **`1 chunks` read badly.** The card now says `1 chunk` and `273 chunks`.
+
+### Live checks (in-memory Mongo, API on 5050, Vite on 5173)
+
+| Check | Result |
+| --- | --- |
+| Drop PNG + PDF + TXT together | three queue rows, then three cards; all reached ready without a refresh |
+| Pending → ready | card showed Pending 102 ms after the drop, then Ready with 273 chunks |
+| `.exe` and 12 MB PNG in the browser | rejected with clear per-file messages, no request sent |
+| Same files through `curl` | `415 UNSUPPORTED_MEDIA_TYPE`, `413 PAYLOAD_TOO_LARGE` |
+| New note with empty fields | inline Title and Content errors; saved note appeared as pending then ready |
+| Edit image tags | `branding`, `blue` saved, survived a reload and matched the API response |
+| Type + tag filters | image filter returned one card; adding `branding` kept it |
+| Grid / list toggle | both render; list shows type, date and chunk count |
+| Delete | card removed at once, `GET /assets/:id` and `/file` both 404, stats dropped by one |
+| Delete with API stopped | card restored from the snapshot; asset still in Mongo |
+| Failed PDF | error "No extractable text (scanned PDF?)" plus Reprocess; reprocess ran and failed again |
+| Find similar | navigated to `/search?similar=<id>` |
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Production client build | 285.2 kB JS (92.7 kB gzip), 26.9 kB CSS |
+| Poll cadence | 2 s, then 5 s after 60 s |
+| Client file cap | 10 MB, same as `MAX_FILE_MB` |
+| Long note ingestion | 273 chunks, ready in a few seconds |
+| Failed PDF | failed 4.3 s after upload |
+
+### Likely interview questions and short answers
+
+- **Why not put the JWT in the image URL?** Tokens in URLs leak through logs, history and referrers.
+  A blob fetch keeps the header where it belongs and the object URL is local to the page.
+- **Why revoke object URLs?** Each one pins the blob in memory until revoked. A grid of thumbnails
+  would grow with every navigation.
+- **Why upload sequentially?** It keeps progress honest and avoids saturating a small connection.
+  Parallel uploads are a later optimisation, not a correctness need.
+- **Why polling instead of WebSockets?** Sockets are out of scope, and the job is short. Two
+  seconds is fast enough for a status badge, and the backoff stops a stuck job from costing
+  requests forever.
+- **Why is delete the only optimistic action?** Removing a card is reversible with a snapshot.
+  Editing metadata or creating a note changes server state the client cannot predict, so those
+  wait for the response.
+- **What happens if the user leaves the page during an upload?** The request continues, but the
+  queue UI is gone. The asset still appears in the library when it finishes; a global upload
+  manager would be the next step.
+- **Why duplicate the file rules on the client?** Fast feedback, not security. The server repeats
+  every check because the browser can be bypassed.
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.

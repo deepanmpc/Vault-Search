@@ -5,6 +5,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
+import AssetDetail from './pages/AssetDetail.jsx';
 import Library from './pages/Library.jsx';
 import Login from './pages/Login.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -25,6 +26,7 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route index element={<Search />} />
                 <Route path="library" element={<Library />} />
+                <Route path="assets/:id" element={<AssetDetail />} />
                 <Route element={<AdminRoute />}>
                   <Route path="team" element={<Team />} />
                 </Route>

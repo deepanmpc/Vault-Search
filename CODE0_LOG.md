@@ -209,3 +209,39 @@ marketing site; I reused the palette, cards and green accent without copying its
 
 **Outcome:** the client has routing, a real session, guarded admin pages and one consistent API
 error path. Search and library are honest placeholders for steps 8 and 9.
+
+## Step 8 — Asset management UI
+
+**Asked:** an asset API module with upload progress, note creation, list/get/update/delete,
+reprocess and stats; `UploadDropzone`, `StatusBadge`, `TagInput` and `AssetCard`; a polling hook
+with 2 s cadence and 5 s backoff; a Library page with stats, filters, grid/list, pagination, note
+modal, uploads, empty/loading/error states; an AssetDetail page with authenticated previews,
+metadata edit, status panel, delete and Find similar; an authenticated blob-URL hook; optimistic
+delete only.
+
+**Produced:** `src/api/assets.js`, `hooks/useAuthedObjectUrl.js`, `hooks/usePollAssets.js`,
+`hooks/useDebounce.js`, `utils/format.js`, `utils/uploadRules.js`, `components/StatusBadge.jsx`,
+`TagInput.jsx`, `AssetCard.jsx`, `UploadDropzone.jsx`, `Modal.jsx`, rewritten `pages/Library.jsx`,
+new `pages/AssetDetail.jsx`, the `/assets/:id` route, textarea support in `FormField`, note and
+metadata validators, and an inline SVG favicon.
+
+**Verified by me:** `npm run lint` green, `npm run build --workspace client` green
+(285.2 kB JS, 92.7 kB gzip). Live run: API on 5050 with in-memory Mongo, Vite on 5173. Dropped a
+PNG, a PDF and a TXT together; all three uploaded sequentially and turned ready without a reload.
+A 273-chunk note showed Pending 102 ms after the drop, then Ready. `.exe` and a 12 MB PNG were
+rejected in the browser, and `curl` got 415 and 413 when it bypassed the UI. Created a note with
+inline errors first, then saved it. Edited an image's tags to `branding, blue`; they survived a
+reload and matched the API. Type and tag filters, grid/list, delete (card gone, API and file 404,
+stats down by one), delete with the API stopped (card restored), a failed PDF with its error and
+Reprocess button, and Find similar → `/search?similar=<id>` all worked. A fresh reload logged no
+console errors, only the two React Router future-flag warnings.
+
+**Bugs found:** a pasted `release, search` became one tag with a comma because only the comma key
+split it; `addTag` now splits the whole string. The hidden file input was a second tab stop; it is
+now `tabIndex={-1}` and `aria-hidden`. The missing favicon caused two 404 console errors per load;
+an inline SVG favicon fixed it. The PDF `<object>` was blank in this packaged Chromium even though
+the blob loaded, so the viewer now has an "Open the PDF in a new tab" link. `1 chunks` became
+`1 chunk`.
+
+**Outcome:** the library is a working vault: upload, note, filter, watch, edit and delete, with
+protected media and honest loading, empty and error states. Search UI is the last client step.

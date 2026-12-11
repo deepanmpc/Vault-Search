@@ -91,12 +91,19 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
   vectors). Measured on this machine with 1,794 chunks: 62–127 ms per query.
 - Fusion thresholds (`MIN_TEXT_SCORE` 0.25, `MIN_CLIP_SCORE` 0.18) are starting values tuned on
   the demo data, not a large benchmark. Scores returned by the API are RRF points, not cosine.
+- The client repeats the upload allow-list and the 10 MB cap in `client/src/utils/uploadRules.js`.
+  If `MAX_FILE_MB` changes on the server, update that file too; the server still enforces its own
+  value, so a stale client limit can only reject a file early, never accept a bad one.
+- Library polling checks the current page every 2 s while an asset is pending or processing, then
+  every 5 s after a minute. It stops when nothing on the page is active, so a job on another page
+  or filter is not watched until that page is opened.
 
 ## Status
 
-Step 7 of 12: React foundation. The client signs in, restores the session, shows a responsive app
-shell and lets admins manage team members. Search (step 9) and the library (step 8) are labelled
-placeholders.
+Step 8 of 12: asset management UI. The client signs in, restores the session, shows a responsive
+app shell, lets admins manage team members, and now uploads files, writes notes, watches
+processing, filters the library, edits metadata and deletes assets. Search is the last placeholder
+(step 9).
 
 The API is complete through hybrid search. Uploads answer `202` with `status: pending`; a worker
 extracts text, chunks it, embeds it and marks the asset `ready` (or `failed` after three attempts).
@@ -113,6 +120,10 @@ Rank Fusion.
 Copy `client/.env.example` to `client/.env` and set `VITE_API_URL` to the API base URL
 (for example `http://localhost:5000/api`). The token lives in `localStorage` under
 `vaultsearch.token`; a `401` clears it and sends the user to `/login`.
+
+Uploads accept PNG, JPG, WEBP, PDF, TXT and MD up to 10 MB each. Files upload one at a time with
+per-file progress. Protected previews and thumbnails are fetched as blobs with the JWT and shown
+through object URLs, so no upload path is ever public.
 
 Seed a demo workspace (models must be downloaded once):
 
@@ -133,3 +144,11 @@ Take these at 1280×900 with the demo seed loaded, then save them under `docs/sc
 3. `team.png` — `/team` as an admin, with the member table and the add-member form.
 4. `search-home.png` — `/` after sign-in, showing the navigation and the step 9 placeholder.
 5. `member-blocked.png` — optional: a member who opens `/team` lands back on `/`.
+6. `library-grid.png` — `/library` with stats, the dropzone and a grid of ready assets.
+7. `library-list.png` — the same page in list view with a type filter and a tag filter applied.
+8. `upload-progress.png` — three files in the queue, one uploading with a progress bar, plus a
+   rejected `.exe` and a file over 10 MB.
+9. `new-note.png` — the new-note dialog with title, body and tag chips.
+10. `asset-detail-image.png` — `/assets/:id` for an image: preview, edit form and status panel.
+11. `asset-detail-pdf.png` — a PDF asset with the inline viewer and the "open in a new tab" link.
+12. `asset-failed.png` — a failed asset with its error message and the Reprocess button.
