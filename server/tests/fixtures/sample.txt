@@ -1,0 +1,2 @@
+VaultSearch sample document.
+It talks about design and payments.

@@ -1,0 +1,512 @@
+# Interview notes — VaultSearch
+
+Living document. Add one section per build step. Each point is written the way I can say it
+out loud: **what I built**, **why**, and **what it proves**.
+
+Rule: only write what is really in the repo. If a point is a plan for a later step, mark it
+`(planned)`.
+
+---
+
+## Step 1 — Monorepo + Express foundation
+
+### Strong points (say these)
+
+1. **One repo, two workspaces, one command.**
+   `npm workspaces` runs server and client from the root. One `npm install`, one `npm run lint`,
+   one `npm run format`. The ESLint flat config sits at the root, with separate rule sets for
+   Node code and for browser/JSX code.
+
+2. **`app.js` builds the app, `server.js` owns the network.**
+   `app.js` never calls `listen`. Tests import the app and SuperTest drives it without a port.
+   `server.js` connects Mongo, listens, and handles shutdown. This split means no test waits on
+   a real port.
+
+3. **Config fails fast and is frozen.**
+   `config/env.js` parses `process.env` with zod at import time. If a value is missing or wrong,
+   the process prints every bad variable with its reason and exits with code 1. On success the
+   object is `Object.freeze`d, so no later code can change config by accident.
+
+4. **Dev `.env` wins locally, real env wins everywhere else.**
+   This machine exports `PORT=0`. That is a valid request for a random port, so the API would
+   never answer on 5000. I made `env.js` load `.env` with `override` only when `NODE_ENV` is
+   development. In test and production the platform environment always wins. This is a real bug
+   I found and fixed, not a guess.
+
+5. **One error shape for every failure.**
+   Every error returns `{ error: { code, message, details? } }` with the code list from the spec.
+   The handler maps: zod → `VALIDATION_ERROR` 400, Mongoose `ValidationError`/`CastError` → 400,
+   duplicate key 11000 → `CONFLICT` 409, multer `LIMIT_FILE_SIZE` → `PAYLOAD_TOO_LARGE` 413,
+   bad JSON → `VALIDATION_ERROR` 400, unknown → `INTERNAL_ERROR` 500.
+
+6. **No stack leak.**
+   A stack trace is added only for `INTERNAL_ERROR` and only outside production. Expected errors
+   are marked operational and never expose internals.
+
+7. **Logs show bugs, not noise.**
+   Only `INTERNAL_ERROR` logs a stack. A 404 or a broken JSON body does not fill the log. The
+   logger is silent when `NODE_ENV=test`, so test output stays clean.
+
+8. **Rate limit uses the same error format.**
+   Global limit is 300 requests per 15 minutes per IP. The limiter calls the same `AppError`, so a
+   blocked client gets 429 `RATE_LIMITED` in the standard shape, not an HTML page. Auth routes get
+   a stricter 20/15 min limit in step 2 `(planned)`.
+
+9. **Security baseline from day one.**
+   helmet for headers, CORS open only for `CLIENT_ORIGIN`, JSON body capped at 1 MB. Uploads will
+   never be served by `express.static`; files go through authenticated routes `(planned)`.
+
+10. **Graceful shutdown.**
+    On SIGINT/SIGTERM the server stops accepting connections, closes the Mongo connection, then
+    exits 0. No open handles, so nodemon restarts and deploys do not hang.
+
+11. **Health endpoint reports real state.**
+    `GET /api/health` returns `{ status, db, models }`. `db` is read from the live Mongoose
+    connection state, so a check catches a lost database. `models` shows whether the embedding
+    models are loaded; step 4 will fill it.
+
+12. **Database failures are loud but quick.**
+    `connectDB` sets `serverSelectionTimeoutMS` to 10 s instead of the 30 s default, so a wrong
+    URI fails in seconds. Connection events are logged.
+
+13. **Any async throw reaches the error handler.**
+    Express 4 does not catch rejected promises. `asyncHandler` wraps every async route, so
+    controllers stay thin and do not repeat try/catch.
+
+14. **Tests use an in-memory MongoDB.**
+    `mongodb-memory-server` starts a real Mongo for the test run. No developer database is
+    needed. `tests/helpers/db.js` gives start, stop and clear-collections helpers. Test files run
+    one at a time because they share one connection.
+
+15. **Client proxy removes CORS from daily work.**
+    Vite proxies `/api` to the API on 127.0.0.1:5000. The browser sees one origin in development,
+    and `VITE_API_URL` is the only place the API address lives.
+
+### Real bugs I found and fixed (good story)
+
+- **Ambient `PORT=0`.** Discovered by running the server and getting no listener. Fixed with the
+  dev-only `.env` override, and tests set `PORT` explicitly.
+- **ESLint did not see JSX usage.** Core `no-unused-vars` flagged `App` in `main.jsx` as unused.
+  Added `eslint-plugin-react` and `react/jsx-uses-vars`, which is the correct fix.
+- **Expected errors were logged as unhandled.** Malformed JSON logged a full stack. Fixed by
+  logging only `INTERNAL_ERROR`.
+- **Port 5000 was taken on macOS.** `lsof` showed `ControlCenter` (AirPlay Receiver) on 5000 and
+  it answers 403. Not a code bug. For the live check I used port 5055.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Global rate limit | 300 requests / 15 min / IP |
+| Auth rate limit (step 2) | 20 requests / 15 min / IP |
+| JSON body cap | 1 MB |
+| Mongo connect timeout | 10 s |
+| JWT lifetime | 8 h |
+| Tests at end of step 1 | 3 (health 200, 404 shape, malformed JSON 400) |
+
+### Likely interview questions and short answers
+
+- **Why zod for env and bodies?** One schema describes the rule, and the same library validates
+  request bodies later. Error details come out structured, so the client can show the field.
+- **Why a custom `AppError`?** It carries the API code, HTTP status and details together. The
+  handler can then trust it and expose it; anything else is treated as a bug.
+- **Why not `console.log`?** One logger controls levels and can go silent in tests. A lint rule
+  blocks raw console calls, apart from the logger and env bootstrap.
+- **How do you protect tenant data?** `orgId` comes only from the JWT, never from the request. A
+  foreign id returns 404, not 403, so the API does not confirm that a record exists `(planned)`.
+- **What would you change for scale?** In-Node cosine works to about 10–20k vectors per org. The
+  upgrade path is Atlas Vector Search; it is documented as a limitation `(planned)`.
+
+---
+
+## Step 2 — Authentication, multi-tenancy, roles
+
+### Strong points (say these)
+
+1. **Register builds a tenant in one call.** It creates the Organization and its first User as
+   `admin`, then returns `201 { token, user, organization }`. One request, one working account.
+
+2. **No orphan organizations, without transactions.** A plain local MongoDB has no transactions,
+   so registration creates the org first and wraps user creation in try/catch. If the user fails,
+   the org is deleted. If a duplicate email slips past the check (a race), the error is mapped to
+   `CONFLICT` 409 and the org is still removed. Tested by counting organizations after a duplicate.
+
+3. **The password hash can never leak.** `passwordHash` is `select:false`, so normal queries do
+   not fetch it. Login asks for it with `.select('+passwordHash')`. One mapper `toPublicUser`
+   builds every response, so there is a single place that decides what leaves the API. A test
+   asserts the raw response text does not contain the word `passwordHash`.
+
+4. **Login does not reveal which emails exist.** A missing user still gets a bcrypt compare
+   against a real dummy hash, so the timing is similar. Wrong password and unknown email return
+   the same 401 and the same message. A test compares both messages byte for byte.
+
+5. **The JWT payload is minimal: `sub`, `orgId`, `role`.** No name, no email, no permissions
+   list. `orgId` inside the token is the only source of tenancy for every later query. A test
+   asserts the payload keys are exactly `exp, iat, orgId, role, sub`.
+
+6. **Auth middleware does no database work.** It verifies the signature, checks that the three
+   claims exist, and sets `req.user = { id, orgId, role }`. That keeps every request fast and
+   stateless, and later services just read `req.user.orgId`.
+
+7. **401 and 403 mean different things.** 401 is "no token or bad token". 403 is "valid token,
+   wrong role". `/team` is protected with one line, `router.use(authenticate, requireRole('admin'))`,
+   so the whole module is admin-only by construction.
+
+8. **Cross-org access returns 404, not 403.** The delete query filters by `_id` **and** `orgId`.
+   Another org's user id simply does not match, so the API never confirms that a record exists in
+   another tenant. Tested with two admins from two orgs.
+
+9. **Deletion guards.** You cannot delete yourself, and you cannot delete the last admin. The
+   admin count is checked only when the target is an admin, so the check costs one `countDocuments`
+   and only in that case.
+
+10. **A deleted user's token stops working.** The JWT stays valid for 8 h, but `/auth/me` loads the
+    user from the database, so a removed account gets 401. Tested. The token itself is not
+    revocable before `exp`, which is a documented limitation.
+
+11. **One validation entry point.** `validate({ body, params, query })` parses with zod and
+    replaces `req.body/params/query` with the parsed values. Controllers never see raw input.
+    Details are `[{ path, message }]`, exactly the error format in the spec.
+
+12. **Express 4 quirk handled.** `req.query` is a prototype getter in Express 4, so a plain
+    `req.query = parsed` throws in ESM strict mode. `validate.js` sets it with
+    `Object.defineProperty`. This is a real technical detail I can explain.
+
+13. **The auth rate limit is only on the two public auth routes.** 20 attempts / 15 min / IP on
+    register and login, plus the global 300. The block still returns the standard
+    `RATE_LIMITED` 429 shape.
+
+14. **Email rules are enforced twice.** zod lowercases and trims it, and the schema has
+    `unique: true`, so the database rejects duplicates even if two requests race.
+
+15. **Shared helpers for step 3.** `validators/common.js` already has the ObjectId schema and the
+    tags normaliser (lowercase, trim, dedupe, max 10 tags, each ≤ 30 chars). Assets will reuse
+    them, so the rule lives in one place.
+
+### Real bugs found and fixed
+
+- Missing `User` import in the auth test made one test fail with `User is not defined`. Lint
+  caught it before the test run; fixed in one line.
+- Express 4's `req.query` getter would break a plain assignment. Found while writing the
+  validator and fixed with `defineProperty` before it could bite in later steps.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Tests after step 2 | 19 (8 auth, 8 team, 3 health) |
+| bcrypt rounds | 10 |
+| Auth rate limit | 20 / 15 min / IP |
+| JWT payload | `sub`, `orgId`, `role` |
+
+### Likely interview questions and short answers
+
+- **Why JWT and not sessions?** The API is stateless, so any instance can check a token without
+  shared session storage. The tradeoff is no server-side revoke before `exp`.
+- **Why not store the role in the database on every request?** That costs one query per request.
+  The risk is a stale role in an old token for up to 8 h. Deleting a user is handled via `/me`.
+- **Why check duplicate email in code and in the schema?** The code check gives a friendly 409;
+  the unique index is the real guarantee under concurrency.
+- **How is tenancy enforced?** Only from the JWT. No endpoint accepts `orgId` in the body or query.
+
+---
+
+## Step 3 — Assets: upload, notes, CRUD
+
+### Strong points (say these)
+
+1. **The stored filename is a random uuid.** Only the extension comes from the client. The
+   original name is metadata, never a path. This removes a whole class of path attacks.
+
+2. **Two path guards.** `resolvePath` resolves the stored relative path against `UPLOAD_DIR` and
+   rejects anything that escapes the root. File streams use the absolute path from our own
+   resolver, never a string from the request.
+
+3. **MIME and extension must both match.** The allow-list is a map of extension to accepted MIME
+   types (png, jpg, jpeg, webp, pdf, txt, md). A `.exe` renamed to `.png` fails, because
+   `application/x-msdownload` is not accepted for `.png`. Error: 415 `UNSUPPORTED_MEDIA_TYPE`.
+
+4. **No orphan files.** Multer writes to disk before the metadata is validated, so two cleanups
+   exist: a wrapper deletes the file when multer fails or the size limit trips, and another
+   wrapper deletes it when zod rejects the fields after the save. `Asset.create` failure also
+   deletes the file. Tests count the directory to prove it is empty.
+
+5. **Files are never static.** There is no `express.static` on uploads. Every byte goes through
+   `GET /api/assets/:id/file`, which authenticates, checks the org, and streams with the right
+   `Content-Type` and `Content-Disposition` (inline for images and PDFs, attachment for text).
+
+6. **Tenant isolation is one filter away.** `findOne({ _id, orgId })` means another org's asset id
+   is simply not found. Read, download, patch and delete all return 404 for org B. Tested.
+
+7. **Owner or admin, nothing else.** A member gets 403 when changing another user's asset, while
+   an admin can delete a member asset. Tested both directions.
+
+8. **Delete cascades in one place.** `remove()` deletes embeddings, then the file, then the
+   thumbnail, then the row. Files are deleted before the row so a failed unlink never leaves an
+   unknown path behind. Tested with a real file on disk and a real embedding row.
+
+9. **Reprocess is guarded, not free.** Only `failed` assets may go back to `pending`; anything
+   else returns 409. A successful reprocess clears `errorMessage` and resets `attempts`, so the
+   retry budget in step 5 starts fresh.
+
+10. **The API mapper is the privacy gate.** `toPublicAsset` removes `storagePath`,
+    `thumbnailPath` and `noteContent`, and adds `fileUrl` / `thumbnailUrl`. A test asserts the raw
+    JSON never contains `storagePath`, and uploaded file type and size come back as metadata.
+
+11. **Ingestion is already plugged in as a seam.** Asset creation calls `enqueueIngestion(asset)`.
+    Right now it only logs. Step 5 replaces the body and nothing in upload or note code changes.
+
+12. **Status helpers own the lifecycle.** `markProcessing`, `markReady` and `markFailed` live in
+    `assetService`; `markFailed` increments `attempts` in the same update, so retry counting
+    cannot drift.
+
+13. **Pagination is bounded in the schema.** `page >= 1`, `limit` defaults to 20 and is capped at
+    50, so a client cannot ask for a million rows. Filters (`type`, `status`, `tag`) are zod
+    enums or short strings, not free text in the query.
+
+14. **Tests use a throwaway upload folder.** Each test run gets a fresh temp directory, so test
+    files never touch `server/uploads`. The suite is 39 tests after this step.
+
+### Real bug found and fixed
+
+- `.optional()` placed before `.transform()` in the tags schema made a missing field become `[]`.
+  That broke the PATCH rule "at least one field" because `tags` always looked present. Fixed by
+  moving `.optional()` last. The empty-PATCH test caught it.
+- An unauthenticated multipart request can break the client stream if the server answers 401
+  before the body is read. Auth runs before multer on purpose; the test sends no body to check
+  the 401 path without that race.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Tests after step 3 | 39 (19 new asset tests) |
+| Allowed extensions | `.png .jpg .jpeg .webp .pdf .txt .md` |
+| File size cap | `MAX_FILE_MB` (10 by default) |
+| Page size | 20 default, 50 max |
+| Status flow | pending → processing → ready / failed |
+
+### Likely interview questions and short answers
+
+- **Why store a relative path?** The upload root can move (dev, test temp dir, later object
+  storage) without rewriting rows. It also makes the traversal check a single comparison.
+- **Why 404 for another tenant's asset?** A 403 would confirm that the id exists. 404 keeps the
+  vault private even to id probing.
+- **Why not delete the file in the controller?** Cleanup must be idempotent and must also run
+  when the database fails. One storage service gives one place to explain and test.
+- **Why keep note content out of the API?** The step spec requires it. The client detail view in
+  step 8 will need a decision here; it is listed as a known risk.
+
+---
+
+## Step 4 — Extraction, chunking, embeddings
+
+### Strong points (say these)
+
+1. **The embedding service is the only file that knows model names.**
+   `TEXT_MODEL`, `CLIP_MODEL` and the dims live in one module. The rest of the API asks for
+   `embedTexts`, `embedQueryForClip` or `embedImage` and never sees a Hugging Face string.
+   Swapping a model later touches one file.
+
+2. **Models load lazily and only once.**
+   `loadOnce()` caches the loading promise, not just the result. Ten concurrent first requests
+   share one download and one model instance. A test calls `embedTexts` three times at once and
+   asserts the loader ran once.
+
+3. **Model status is real, not hard-coded.**
+   `getModelStatus()` moves through `not_loaded → loading → ready | error` and `/api/health`
+   returns it. A failed download resets the promise, so the next request retries instead of
+   staying broken until restart.
+
+4. **Tests never download a model.**
+   `modelLoader` is a small swappable object. Unit tests replace it with a fake pipeline that
+   returns deterministic 384-d vectors. The suite runs offline and in about 10 seconds.
+
+5. **One lazy promise per model, not one global lock.**
+   MiniLM and CLIP load independently. Asking for a text embedding never waits for the CLIP
+   download, and a text-only request never loads CLIP at all.
+
+6. **Text embeddings are 384-d, mean-pooled and L2-normalised.**
+   The pipeline call is `extractor(inputs, { pooling: 'mean', normalize: true })`. The smoke
+   script prints the norm as `1.0000`, so I know the vectors are ready for cosine as a dot
+   product.
+
+7. **CLIP text and vision share one model.**
+   `embedQueryForClip` runs the CLIP text encoder; `embedImage` runs the vision encoder. Both
+   return 512-d vectors normalised in my own `l2Normalize`, because the CLIP path does not do it
+   for me.
+
+8. **sharp prepares pixels for CLIP.**
+   Before inference the image is EXIF-rotated, flattened onto white and converted to raw sRGB.
+   The code refuses anything that is not 3 channels. This prevents sideways phone photos and
+   alpha-channel surprises.
+
+9. **Extraction is defensive.**
+   Null bytes are removed, line endings unified, spaces collapsed and the text capped at 200k
+   characters. A PDF with no text layer throws `422 UNPROCESSABLE` ("scanned PDF?") instead of
+   quietly indexing an empty document. OCR stays out of scope.
+
+10. **Chunking is a pure function with no I/O.**
+    Paragraphs first, then sentences, then a hard cut for long text. Chunks never exceed 800
+    characters, never come back empty, and the last ~100 characters of one chunk start the next
+    one on a word boundary. Overlap is shrunk automatically when the next sentence is long.
+
+11. **Unicode-safe cuts.**
+    A hard cut never lands between the two halves of an emoji. The test checks 300 emoji with a
+    51-character window and asserts every chunk is `toWellFormed()`.
+
+12. **Similarity is small and honest.**
+    `dot`, `cosine` and `topK` use `Float32Array` internally. `cosine` returns 0 for a zero
+    vector instead of `NaN`, and `topK` returns new objects so the caller's list is untouched.
+
+13. **pdf-parse v2 API, not v1 memory.**
+    The installed major is v2, which exports a `PDFParse` class. I read the package types and used
+    `new PDFParse({ data })`, `getText()` and `destroy()` in a `finally`. I did not copy the old
+    `pdf(buffer)` snippet.
+
+14. **Health and warm-up are separate controls.**
+    Health only reads status, so it never triggers a download. `WARM_MODELS_ON_BOOT=true` loads
+    both models at boot; failures are logged and retried by the next request.
+
+### Real bugs found and fixed
+
+- **pdf-parse v2 adds a page marker.** A blank PDF returned `"-- 1 of 1 --"`, so extraction never
+  saw empty text. Fixed with `getText({ pageJoiner: '' })`, which the package types document.
+- **Overlap disappeared for long unbroken text.** The chunker cut long units at the full window,
+  leaving no room for the overlap. It now cuts them at `size - overlap`, so the overlap always
+  fits.
+- **No-space overlap returned empty.** The word-boundary trim dropped the whole tail when there
+  was no space. It now keeps the raw tail in that case.
+- **ESLint rejected the null-byte regex** (`no-control-regex`). Replaced with `replaceAll('\u0000', '')`.
+- **The sample PDF in the repo has no text layer.** My first PDF test asserted text that was not
+  there. I added a small text PDF fixture and kept the blank one for the 422 test. Honest fixture,
+  honest test.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Tests after step 4 | 68 (27 new unit tests) |
+| Text model | `Xenova/all-MiniLM-L6-v2`, 384-d |
+| CLIP model | `Xenova/clip-vit-base-patch32`, 512-d |
+| Chunk size / overlap | 800 / 100 characters |
+| Extraction cap | 200,000 characters |
+| Thumbnail | 320 px inside, webp |
+| Model cache | `node_modules/@huggingface/transformers/.cache` |
+| Download size | MiniLM 97 MB, CLIP 1.4 GB (fp32 text + vision) |
+| Download time (this machine) | MiniLM ~89 s, CLIP ~5 min |
+| Smoke: cat vs kitten vs revenue | 0.737 vs 0.042 / 0.081 |
+| Smoke: "a tiny blue square" | blue image 0.297, tiny image 0.252 |
+
+### Likely interview questions and short answers
+
+- **Why lazy loading?** The models are hundreds of MB. Loading them at import time would slow
+  boot, tests and every route that does not embed. Lazy loading keeps the API usable immediately.
+- **Why a shared promise instead of a boolean?** A boolean lets two callers both start a download
+  before either sets it. A promise makes the second caller wait on the same work.
+- **Why mean pooling?** MiniLM is trained for sentence embeddings with mean pooling. Using the
+  CLS token would give a different, worse vector for this model.
+- **Why chunk at all?** One vector for a long document blurs many topics. Chunks give search a
+  smaller unit to match and a useful snippet to show.
+- **Why normalise?** Cosine with unit vectors is a dot product, which is the cheapest comparison
+  and matches the search step.
+- **Why not download models in tests?** Tests must be fast, offline and deterministic. A fake
+  loader tests my logic (status, caching, shapes) without testing Hugging Face's download.
+
+---
+
+## Step 5 — Asynchronous ingestion
+
+### Strong points (say these)
+
+1. **Upload stays fast.** The route saves the file and the row, answers `202 pending`, and only
+   then adds a job. A live 5-page PDF upload answered in 8.8 ms and became `ready` 913 ms later.
+
+2. **One worker, by design.** The queue runs with `concurrency: 1` because embedding is CPU-bound.
+   Two jobs at once would make every upload slower, not faster.
+
+3. **De-duplication uses job keys.** `full:<assetId>` and `meta:<assetId>` are separate keys in a
+   `Set`. Uploading twice or patching twice cannot queue the same work twice. A test asserts the
+   second enqueue returns `false`.
+
+4. **Retries are counted on the row, not in memory.** `attempts` increments on every failure.
+   Attempts 1 and 2 re-enqueue after 1 s; attempt 3 sets `failed`. The counter survives a restart.
+
+5. **Error messages are safe.** Only my `AppError` messages reach `errorMessage`. Any unexpected
+   error becomes `"Ingestion failed"`, so a stack or a disk path never reaches the client.
+
+6. **Delete during processing leaves no orphans.** The worker writes embeddings first, then marks
+   the asset ready with `updateOne({ _id, orgId })`. If `matchedCount` is 0, the row was deleted,
+   so it deletes the new embeddings and thumbnail again. A test holds the embedding call open,
+   deletes the asset, then releases it.
+
+7. **Crash recovery is one query at boot.** `requeueUnfinished()` finds every asset in `pending`
+   or `processing` across all orgs and queues it. Proven live: I killed the API with `kill -9`
+   mid-job, restarted it, the log said `Boot recovery: 1 unfinished asset(s) requeued`, and the
+   asset finished with 301 chunks.
+
+8. **Image metadata has two vectors for two jobs.** The CLIP vector finds the picture by sight;
+   the MiniLM vector of title, description and tags lets keyword-style text search find it too.
+
+9. **PATCH on an image re-embeds only the text.** `reindexImageMetadata` deletes and inserts the
+   `text` row and leaves the `image` row untouched. Tested by comparing embedding ids.
+
+10. **Stats are aggregated in the database.** One `$match` on the tenant `orgId` plus `$group`
+    per dimension, and zero-filled keys, so the client always gets the same shape. Another org's
+    rows are invisible; a test creates two orgs to prove it.
+
+11. **The test suite injects fakes.** `ingestionDeps` holds the four expensive functions.
+    Ingestion tests swap in deterministic 384/512-d vectors, so 11 async tests run offline in
+    under two seconds. The step 3 HTTP suite replaces the whole queue with a no-op.
+
+12. **Recovery logs counts even when zero.** `Boot recovery: 0 unfinished asset(s) requeued` is a
+    useful normal line; silence would be ambiguous.
+
+### Real bugs found and fixed
+
+- **Deleting mid-job could leave embeddings.** The old `markReady` helper ignored whether the row
+  still existed. The worker now checks `matchedCount` and removes its new rows and thumbnail if the
+  asset vanished.
+- **The thumbnail route said `image/png` for a `.webp` file.** The thumbnail service writes webp;
+  the controller now sends `image/webp` and a `.webp` filename.
+- **The step 3 tests would have started real model downloads.** Uploads now enqueue work, so
+  `assets.test.js` mocks `ingestionQueue` to a no-op. Ingestion has its own suite with fakes.
+- **`kill -9` test setup:** a normal stop let the running job finish before exit, so I had to hard
+  kill the process to prove crash recovery. That is a property of Node's graceful shutdown, not a
+  queue bug, but it is why the live check uses `kill -9`.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Tests after step 5 | 79 (11 new ingestion/stats tests) |
+| Queue | `p-queue`, concurrency 1 |
+| Retries | 3 attempts total, 1 s delay (25 ms in tests) |
+| Text embed batch | 16 chunks per call |
+| Live 5-page PDF upload | 202 in 8.8 ms, ready in 913 ms |
+| Live crash recovery | 301 chunks after a `kill -9` and restart |
+| Live image | ready, thumbnail 200 `image/webp` |
+
+### Likely interview questions and short answers
+
+- **Why not do the work in the request?** Embedding takes seconds and models are CPU-heavy. A slow
+  request would time out and the upload would look broken. 202 plus a status field is the honest
+  answer.
+- **Why de-duplicate?** A user can upload and reprocess quickly; without a key check the same
+  asset would be embedded twice and produce duplicate rows and wasted CPU.
+- **Why store `attempts` in Mongo?** An in-memory counter resets on every restart, so a broken
+  file could retry forever. The row is the durable record.
+- **How do you avoid orphan embeddings when an asset is deleted?** The final status update is an
+  atomic match on `_id` and `orgId`. If it matches nothing, the worker removes the rows it just
+  wrote. Delete also removes embeddings first.
+- **What happens with two API instances?** Each has its own queue, so the same job could run twice.
+  The final write replaces embeddings, which keeps the result correct; a shared queue is the
+  scaling step, documented as a limitation.
+
+---
+
+## How to use this file
+
+- After each step: add a new `## Step N` section, then add new strong points and new bugs.
+- In an interview: open with the 30-second pitch, then pick two or three strong points and tell
+  the bug story. Interviewers remember fixes, not feature lists.

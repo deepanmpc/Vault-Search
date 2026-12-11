@@ -1,0 +1,18 @@
+/* Temporary base styles; Tailwind is added in step 7. */
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  text-align: center;
+}
+
+.placeholder h1 {
+  margin-bottom: 0.25rem;
+}

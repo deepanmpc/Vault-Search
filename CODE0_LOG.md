@@ -1,0 +1,149 @@
+# Code0 usage log
+
+Notes are written as work happens: what was asked, what the tool produced, what I verified
+myself, and the outcome.
+
+## Step 1 — Monorepo and Express foundation
+
+**Asked:** scaffold npm workspaces (server, client), shared ESLint/Prettier config, zod env
+validation, MongoDB connect helper, `AppError`/`asyncHandler`/`logger`, central error handler,
+public `/api/health`, graceful shutdown, in-memory MongoDB test helper and one integration test.
+
+**Produced:** the file set listed in AGENTS.md section 9 (config, middleware, routes, utils,
+tests) plus a minimal Vite client so `npm run dev` runs both apps.
+
+**Verified by me:** `npm install` at root, `npm run lint`, `npm test` (health 200, unknown route
+404, malformed JSON 400), `npm run build --workspace client`, and a live run of `app` against an
+in-memory MongoDB with `curl` on all three error cases. Port 5000 on this Mac is taken by macOS
+AirPlay Receiver, so the live check used port 5055; no code change was needed for that.
+
+**Outcome:** all checks green. No generated code was kept without reading it.
+
+## Step 2 — Auth, multi-tenancy, RBAC
+
+**Asked:** Organization/User models, zod auth schemas, `validate` middleware, `authService`
+(register/login/members), JWT middleware, `requireRole`, auth and team routes, strict auth rate
+limit, and the listed integration tests.
+
+**Produced:** models, two validators, three middleware files, one service, two thin controllers,
+two route modules, and 16 new integration tests.
+
+**Verified by me:** `npm run lint` (green), `vitest run` (19 tests green), plus a live curl run on
+port 5055 against in-memory MongoDB: register 201, /auth/me 200, duplicate email 409, member
+created, member login 200, member on /team 403, no token on /team 401.
+
+**Bugs found:** one missing test import (`User`), caught by lint. No production bug.
+
+**Outcome:** all acceptance criteria met; port 5000 still blocked by macOS AirPlay on this machine.
+
+## Step 3 — Assets: upload, notes, CRUD
+
+**Asked:** Asset and Embedding models, storage service with traversal guard, multer upload with
+MIME/extension allow-list, asset schemas, tenant-scoped asset service, routes and controllers, an
+`enqueueIngestion` stub, and the listed integration tests.
+
+**Produced:** two models, `storageService`, `upload` middleware, `asset.schemas`, `assetService`,
+`ingestionQueue` stub, `asset.controller`, `asset.routes`, fixtures and 19 asset tests.
+
+**Verified by me:** `npm run lint` green, `vitest run` 39/39 green, then a live curl run on port
+5058: upload 202 with uuid file on disk, download 200 with correct headers, patch 200, reprocess
+409, delete 204 with zero leftover files, `/uploads/x.txt` 404.
+
+**Bugs found:** zod `.optional()` before `.transform()` made empty PATCH requests pass (caught by
+the new test, fixed by moving `.optional()` last). Unauthenticated multipart requests can close
+the client stream early; the auth check runs before multer by design.
+
+**Outcome:** all acceptance criteria met. Note content is deliberately not returned by the API
+(per the step prompt); flagged for step 8.
+
+## Step 2 follow-up — Token revocation on role change / delete
+
+**Asked:** close the gap where a deleted user's JWT still passed other routes because they trusted
+the signed claims; a role change should also apply before the 8 h expiry.
+
+**Produced:** `authenticate` now reloads the user from Mongo after verifying the JWT and takes
+`orgId`/`role` from the DB row, so a missing user is a 401 on every protected route. Added one
+integration test for delete-then-`/team` and one for promotion-then-`/team`.
+
+**Verified by me:** `npm run lint` green, `npm test` green, and a live `dev:memory` health check on
+port 5050. Documented the in-memory rate limiter and globally unique email in README limitations.
+
+**Outcome:** deletion and role changes now revoke/apply immediately at the cost of one indexed
+user lookup per authenticated request.
+
+## Step 3 follow-up — Note body, multer 2.x, limits
+
+**Asked:** decide how a note's body reaches the step 8 detail page, and update the stale multer 1.x
+dependency. Also revisit the single-tag library filter and disk/DB cleanup boundary.
+
+**Produced:** `toPublicAssetDetail` returns `noteContent` only for notes and only from
+`GET /assets/:id` (org-scoped); lists and create responses stay lean. Upgraded multer from
+1.4.5-lts to 2.5.0. Rate limiters now skip when `NODE_ENV=test`. Documented the single-tag filter,
+the non-transactional disk/DB boundary and the note-body rule in README.
+
+**Verified by me:** `npm run lint` green, `npm test` green (41 tests, including two new detail
+tests). The first run failed because `assets.test.js` registers more users than the 20/15 min auth
+limit allows; that is why the limiter is now skipped in tests, not loosened in production.
+
+**Outcome:** detail page can render notes without leaking bodies into list payloads or storage
+paths. Remaining audit advisories require major upgrades (Mongoose 9, zod 4, vitest 5) outside the
+AGENTS.md pins, so they are not changed here.
+
+## Step 4 — Extraction, chunking, embeddings
+
+**Asked:** install `@huggingface/transformers`, `pdf-parse` and `sharp`; build extraction,
+chunking, embedding and similarity services; a 320 px webp thumbnail helper; lazy model loading
+with real status on `/api/health`; offline unit tests; and a manual real-model smoke script.
+
+**Produced:** `extractionService`, `chunkingService`, `embeddingService`, `similarity`, `imageService`,
+three new unit test files, `scripts/smoke-embeddings.js`, text/blank PDF and second image fixtures,
+model status in `meta.routes`, and `WARM_MODELS_ON_BOOT` wiring in `server.js`.
+
+**Verified by me:** read the installed package types instead of guessing. Transformers.js 4.3.2
+exports `pipeline('feature-extraction', ...)` and the CLIP encoder classes; pdf-parse 2.4.5 uses a
+`PDFParse` class with `getText()`/`destroy()`; sharp is 0.35.6. Then `npm run lint` green and
+`vitest run` 68/68 green with no model download. The real-model smoke script downloaded MiniLM in
+about 89 s and produced 384-d vectors with L2 norm `1.0000`.
+
+**Bugs found:** pdf-parse v2 appends a `-- 1 of 1 --` marker unless `pageJoiner` is empty, so a
+blank PDF looked non-empty. The chunker cut long units at the full window, leaving no room for the
+overlap; it now cuts at `size - overlap`. ESLint rejected the regex with a null byte; replaced with
+`replaceAll`. The repo's `sample.pdf` has no text layer, so I added a real text PDF fixture. The
+combined `CLIPModel` refused text-only input (`Missing the following inputs: pixel_values`), so
+the service now loads `CLIPTextModelWithProjection` and `CLIPVisionModelWithProjection` separately.
+
+**Outcome:** extraction, chunking and embedding are tested and wired to health. The real-model
+smoke script passes with 384-d text and 512-d CLIP vectors: the two cat sentences score 0.737
+while the revenue sentence scores 0.042 / 0.081, and "a tiny blue square" scores higher on the
+blue image (0.297) than on the red one (0.252). `GET /api/health` returned
+`models: { text: 'not_loaded', clip: 'not_loaded' }` on a fresh process, which is correct before
+the first embedding call. Not connected to the ingestion queue yet (step 5).
+
+## Step 5 — Asynchronous ingestion
+
+**Asked:** replace the queue stub with a real `p-queue` worker (concurrency 1, de-duplication,
+retries, safe errors), keep upload at 202, re-embed image metadata on PATCH, add crash recovery
+at boot and an org-scoped `/api/stats`, plus ingestion tests with a fake embedding service.
+
+**Produced:** `services/ingestionQueue.js` (process, retry, metadata re-index, `requeueUnfinished`,
+`ingestionIdle`, injectable `ingestionDeps`), `/api/stats` with `meta.controller` and an
+`assetService.stats` aggregation, `server.js` boot requeue, webp thumbnail response fix, and
+`tests/integration/ingestion.test.js` plus fake and polling helpers.
+
+**Verified by me:** `npm run lint` green, `vitest run` 79/79 green offline. Then a live run against
+an in-memory Mongo on port 27018 and the API on 5060: a 5-page PDF upload answered 202 in 8.8 ms
+and was ready 913 ms later; a 296 KB text file answered 202 in 17 ms, was killed with `kill -9`
+while `processing`, and after restart the log said `Boot recovery: 1 unfinished asset(s) requeued`
+and the asset finished with 301 chunks; an image became ready with two embeddings and its
+thumbnail returned 200 `image/webp`; `/api/stats` returned
+`{byType:{document:3,image:1,note:0},...}` for the right org.
+
+**Bugs found:** deleting an asset during processing could leave its new embeddings behind; the
+worker now checks `matchedCount` on the final update and deletes its own rows and thumbnail when
+the asset is gone. The thumbnail controller sent `image/png` for webp files; fixed. The step 3
+tests would have started real model downloads once uploads enqueued work; that suite now mocks the
+queue to a no-op. Also noted that a normal SIGTERM waits for the current job, so the crash test
+uses `kill -9`.
+
+**Outcome:** uploads are fast, ingestion is reliable across failures and restarts, and the counts
+are tenant-scoped. Search is next.

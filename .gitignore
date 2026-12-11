@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# uploaded files, but keep the folder
+server/uploads/*
+!server/uploads/.gitkeep
+
+# build output and reports
+dist/
+coverage/
+*.log
+
+# OS noise
+.DS_Store
