@@ -177,3 +177,35 @@ the missing tests.
 **Outcome:** hybrid search and find-similar are complete, tenant-scoped and fast on demo data.
 Thresholds stayed at the AGENTS starting values because the demo results were already sensible.
 Frontend is next.
+
+## Step 7 — React foundation
+
+**Asked:** a Vite + React 18 client with react-router-dom 6, axios, Tailwind v3, a shared API
+layer and auth API, `AuthContext` with `/auth/me` restore, the layout and route guards, five
+components (`Spinner`, `EmptyState`, toast context, `ConfirmDialog`, `FormField`), the four pages
+(login, register, team, not found) with placeholders for search and library, inline validation,
+a11y basics and a screenshots-to-take list.
+
+**Produced:** `client/vite.config.js`, `tailwind.config.js`, `postcss.config.js`,
+`src/api/client.js`, `src/api/auth.js`, `src/context/AuthContext.jsx` with `authContext.js`,
+`src/context/ToastContext.jsx` with `toastContext.js`, `useAuth`/`useToast` hooks,
+`src/utils/validation.js`, `Brand`, `Spinner`, `EmptyState`, `FormField`, `ConfirmDialog`,
+`ProtectedRoute`, `AdminRoute`, `AuthShell`, `Layout`, the four pages plus Search/Library
+placeholders, and `App.jsx` routes.
+
+**Verified by me:** `npm run lint` green, `npm run build --workspace client` green
+(254.5 kB JS, 84.9 kB gzip). Then a live run: API on 5050 against in-memory Mongo, Vite on 5173.
+Registered "Northwind Studio" and landed on `/` authenticated; a refresh restored the session and
+showed the org name; added Grace Hopper on `/team`; a duplicate email showed
+"A user with this email already exists" under the Email field with `aria-invalid`; logout returned
+to `/login`; the member saw no Team link and opening `/team` redirected to `/`; empty login
+fields showed both inline errors; opening `/library` signed out and signing in landed back on
+`/library`.
+
+**Bugs found:** Chromium refused the API on port 5061 with `ERR_UNSAFE_PORT` while `curl`
+answered, so the live check moved to 5050. React Router printed its two v7 future-flag warnings;
+they are warnings only and v6 APIs are correct for this step. The reference screenshots were a
+marketing site; I reused the palette, cards and green accent without copying its content.
+
+**Outcome:** the client has routing, a real session, guarded admin pages and one consistent API
+error path. Search and library are honest placeholders for steps 8 and 9.

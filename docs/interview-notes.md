@@ -605,6 +605,93 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 7 — React foundation
+
+### Strong points (say these)
+
+1. **One API layer, one error shape.** `api/client.js` adds the token, turns every failure into
+   `ApiError {code, message, details}` and on `401` clears the token before it sends the user to
+   `/login`. Pages never parse Axios errors.
+
+2. **Session restore happens once, at the top.** `AuthContext` reads the token, calls `/auth/me`
+   and keeps `loading` true until the answer arrives. `ProtectedRoute` shows a spinner instead of
+   flashing the login page on a refresh.
+
+3. **The intended path survives the login round trip.** `ProtectedRoute` redirects with
+   `state.from`, and `Login` sends the user back there after a successful sign-in. Tested live:
+   opening `/library` signed out, signing in, and landing on `/library`.
+
+4. **Role checks are server truth, not only UI.** `AdminRoute` hides `/team` from members, but the
+   API still rejects member writes. The client hide is convenience; the server is the guard.
+
+5. **Field errors land under the field.** `validation.js` mirrors the server rules for a fast
+   first pass, and `mapServerErrors` puts server `details` on the matching input. A duplicate
+   email from the API appears under the email field, not only in a toast.
+
+6. **Pending states block double submits.** Every form disables its button and shows a spinner
+   while the request runs; dialogs also refuse to close while a delete is in flight.
+
+7. **Polling-free auth.** There is no background `/me` loop. Login stores the user it got back;
+   a refresh calls `/me` once. The organization name appears after that refresh because login
+   answers with user and token only.
+
+8. **Accessibility is built into the primitives.** `FormField` wires `htmlFor`, `aria-invalid`
+   and `aria-describedby`; the toast container is a live region; `ConfirmDialog` uses a native
+   `<dialog>` so Escape and focus work without a focus-trap library.
+
+9. **Tokens are centralised in Tailwind.** Buttons, inputs, cards and links are `.btn-*`,
+   `.input`, `.card` and `.link` in `index.css`, so step 8 can add screens without new one-off
+   styles.
+
+10. **The shell adapts instead of duplicating.** One `Layout` renders a desktop nav and a mobile
+    menu; both read the same `isAdmin` flag.
+
+### Real bugs found and fixed
+
+- **Vite proxied nothing after the switch to `VITE_API_URL`.** The old proxy could hide a wrong
+  base URL; removing it forced the real cross-origin path to be tested.
+- **Port 5061 is on Chromium's unsafe-port list.** The browser refused the API with
+  `ERR_UNSAFE_PORT` while `curl` was fine. Moved the live check to port 5050; no code change.
+- **The design reference was a marketing page, not an app shell.** I kept the palette, rounded
+  cards and accent colour, and used the split auth layout only where it helped the sign-in flow.
+
+### Live checks (in-memory Mongo, API on 5050, Vite on 5173)
+
+| Check | Result |
+| --- | --- |
+| Register a new org | landed on `/` signed in as admin |
+| Refresh the page | session restored through `/auth/me`, org name in the menu |
+| Add a member on `/team` | appeared in the table with role Member |
+| Duplicate email on the add form | inline server error under Email, field marked invalid |
+| Log out | back to `/login`, token cleared |
+| Member opens `/team` | redirected to `/`; Team link hidden |
+| Signed-out `/library` → sign in | landed on `/library` |
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Production client build | 254.5 kB JS (84.9 kB gzip), 21.4 kB CSS |
+| Routes | `/login`, `/register`, `/` , `/library`, `/team` (admin), `*` |
+| Client dependencies | React 18, react-router-dom 6, axios 1.22, Tailwind 3.4 |
+
+### Likely interview questions and short answers
+
+- **Why keep auth state in React context and not Redux?** The client has one small piece of global
+  state (the session) and one ephemeral one (toasts). Context plus hooks is less code.
+- **Why does the 401 handler dispatch an event?** The Axios module must not import React context.
+  An event lets `AuthContext` own the state change while the interceptor stays a plain module.
+- **Why not store the JWT in a cookie?** The API is a separate origin and the brief uses a bearer
+  token. `localStorage` is the documented XSS tradeoff; the README lists it as a limitation.
+- **Why mirror validation on the client?** It saves a round trip for obvious mistakes. The server
+  still validates everything, because the client can be bypassed.
+- **What breaks if two tabs are open?** Logging out in one clears the shared token; the other tab
+  notices on its next request and redirects. There is no live cross-tab event.
+- **Why placeholders for search and library?** They reserve the routes and nav so steps 8 and 9
+  only replace page content, not routing or layout.
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.

@@ -1,4 +1,4 @@
-// Client entry point. Routing and auth arrive in step 7.
+// Client entry point. Providers and routes live in App.jsx.
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';

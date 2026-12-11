@@ -1,4 +1,4 @@
-// Vite config: React plugin and a dev proxy so the browser can call /api without CORS in dev.
+// Vite config. The API address lives in VITE_API_URL, so no dev proxy is needed.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -7,8 +7,5 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    proxy: {
-      '/api': 'http://localhost:5000',
-    },
   },
 });

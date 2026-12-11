@@ -94,16 +94,25 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 
 ## Status
 
-Step 6 of 12: hybrid search and find-similar. The frontend follows.
+Step 7 of 12: React foundation. The client signs in, restores the session, shows a responsive app
+shell and lets admins manage team members. Search (step 9) and the library (step 8) are labelled
+placeholders.
 
-Uploads answer `202` with `status: pending`. A worker extracts text, chunks it, embeds it and marks
-the asset `ready` (or `failed` after three attempts). Search combines three ranked lists —
-semantic text, semantic image and keywords — with Reciprocal Rank Fusion.
+The API is complete through hybrid search. Uploads answer `202` with `status: pending`; a worker
+extracts text, chunks it, embeds it and marks the asset `ready` (or `failed` after three attempts).
+Search combines three ranked lists — semantic text, semantic image and keywords — with Reciprocal
+Rank Fusion.
 
 | Endpoint | What it does |
 | --- | --- |
 | `GET /api/search?q=&type=&tags=&limit=` | Hybrid search. `tags` is a comma list; results say which lists matched (`matchedBy`) |
 | `GET /api/search/similar/:assetId` | Uses the asset's own vector: CLIP for images, first text chunk for documents and notes |
+
+### Client setup
+
+Copy `client/.env.example` to `client/.env` and set `VITE_API_URL` to the API base URL
+(for example `http://localhost:5000/api`). The token lives in `localStorage` under
+`vaultsearch.token`; a `401` clears it and sends the user to `/login`.
 
 Seed a demo workspace (models must be downloaded once):
 
@@ -114,3 +123,13 @@ node server/scripts/seed-demo.js --bulk=55 --queries   # ~1,800 chunks for timin
 
 Uploaded files live under `server/uploads/<orgId>/<uuid>.<ext>` and are only reachable through
 `GET /api/assets/:id/file` with a valid token. There is no static route for uploads.
+
+## Screenshots to take
+
+Take these at 1280×900 with the demo seed loaded, then save them under `docs/screenshots/`.
+
+1. `login.png` — `/login` as a signed-out user, showing the split layout and the sign-in card.
+2. `register.png` — `/register` with the organisation, name, email and password fields.
+3. `team.png` — `/team` as an admin, with the member table and the add-member form.
+4. `search-home.png` — `/` after sign-in, showing the navigation and the step 9 placeholder.
+5. `member-blocked.png` — optional: a member who opens `/team` lands back on `/`.

@@ -1,18 +1,56 @@
-/* Temporary base styles; Tailwind is added in step 7. */
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: #0f172a;
-  color: #e2e8f0;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply h-full;
+  }
+
+  body {
+    @apply min-h-full bg-neutral-50 font-sans text-neutral-900 antialiased;
+  }
+
+  /* A visible ring on the keyboard path only; mouse clicks stay quiet. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent-500 ring-offset-2 ring-offset-white;
+  }
+
+  ::selection {
+    @apply bg-accent-200 text-neutral-900;
+  }
 }
 
-.placeholder {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
-  text-align: center;
-}
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+  }
 
-.placeholder h1 {
-  margin-bottom: 0.25rem;
+  .btn-primary {
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 focus-visible:ring-accent-500;
+  }
+
+  .btn-secondary {
+    @apply btn border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100;
+  }
+
+  .btn-ghost {
+    @apply btn text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900;
+  }
+
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200;
+  }
+
+  .card {
+    @apply rounded-2xl border border-neutral-200 bg-white shadow-card;
+  }
+
+  .link {
+    @apply font-medium text-accent-700 underline-offset-4 hover:underline;
+  }
 }
