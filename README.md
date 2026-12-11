@@ -58,6 +58,7 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 | `npm run lint` | Lint server and client |
 | `npm run format` | Format with Prettier |
 | `node server/scripts/smoke-embeddings.js` | Manual real-model check: embeds 3 sentences and 2 images, prints dims and similarity matrices |
+| `node server/scripts/seed-demo.js` | Seed a demo org with 22 documents, 2 notes and 10 images, then ingest them. Add `--queries` for 5 sample searches, `--bulk=55` for a ~1k-chunk timing check |
 
 ## Known limitations
 
@@ -85,14 +86,31 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 - Ingestion uses `p-queue` with concurrency 1 inside the API process. Jobs are de-duplicated in an
   in-memory set and re-queued after a restart, but two API instances would not share the queue.
   Retries use a fixed 1 s delay, not exponential backoff.
+- Search compares vectors in Node with no ANN index. Loading every vector for an org is fine to
+  roughly 10–20k chunks; above that, move the comparison to Atlas Vector Search (same stored
+  vectors). Measured on this machine with 1,794 chunks: 62–127 ms per query.
+- Fusion thresholds (`MIN_TEXT_SCORE` 0.25, `MIN_CLIP_SCORE` 0.18) are starting values tuned on
+  the demo data, not a large benchmark. Scores returned by the API are RRF points, not cosine.
 
 ## Status
 
-Step 5 of 12: background ingestion with retries and crash recovery. Search API follows.
+Step 6 of 12: hybrid search and find-similar. The frontend follows.
 
-Uploads answer `202` with `status: pending`. A worker then extracts text, chunks it, embeds it and
-marks the asset `ready` (or `failed` after three attempts). `GET /api/assets/:id` shows the live
-status, and `GET /api/stats` returns org-scoped counts by type and status.
+Uploads answer `202` with `status: pending`. A worker extracts text, chunks it, embeds it and marks
+the asset `ready` (or `failed` after three attempts). Search combines three ranked lists —
+semantic text, semantic image and keywords — with Reciprocal Rank Fusion.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /api/search?q=&type=&tags=&limit=` | Hybrid search. `tags` is a comma list; results say which lists matched (`matchedBy`) |
+| `GET /api/search/similar/:assetId` | Uses the asset's own vector: CLIP for images, first text chunk for documents and notes |
+
+Seed a demo workspace (models must be downloaded once):
+
+```bash
+node server/scripts/seed-demo.js --queries
+node server/scripts/seed-demo.js --bulk=55 --queries   # ~1,800 chunks for timing
+```
 
 Uploaded files live under `server/uploads/<orgId>/<uuid>.<ext>` and are only reachable through
 `GET /api/assets/:id/file` with a valid token. There is no static route for uploads.

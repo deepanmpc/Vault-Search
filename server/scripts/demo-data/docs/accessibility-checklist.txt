@@ -1,0 +1,1 @@
+Accessibility checklist. Every page must work with a keyboard alone. Images need useful alt text. Text contrast must pass WCAG AA. Forms need visible labels and clear errors. Test one screen with a screen reader before release.

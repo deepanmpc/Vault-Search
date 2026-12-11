@@ -1,0 +1,1 @@
+Design system colours. Primary green is used for actions. Ink black is used for headings. Sand is the page background. Error red is reserved for problems. Every colour has a named token so the theme can change in one place.

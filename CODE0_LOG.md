@@ -147,3 +147,33 @@ uses `kill -9`.
 
 **Outcome:** uploads are fast, ingestion is reliable across failures and restarts, and the counts
 are tenant-scoped. Search is next.
+
+## Step 6 — Hybrid search and find-similar
+
+**Asked:** search config constants, a search service with three ranked lists and RRF, type/tag
+filters, keyword fallback, hydration, snippets, find-similar, validation, routes, a demo seed
+script, fusion unit tests and search integration tests with fake embeddings.
+
+**Produced:** `config/searchConfig.js`, `services/searchService.js` (search, similar,
+`fuseRankedLists`, injectable `searchDeps`), `validators/search.schemas.js`,
+`controllers/search.controller.js`, `routes/search.routes.js`, `scripts/seed-demo.js`,
+`scripts/demo-data/` (22 documents including 2 PDFs, 10 generated images), six fusion unit tests
+and twelve search integration tests.
+
+**Verified by me:** `npm run lint` green, `vitest run` 97/97 green offline. Then a real-model seed
+against in-memory Mongo: 89 assets, 1,794 chunks, zero failures, 25 s of ingestion. Five queries
+with the real models: "invoice payment terms" (127 ms) put the invoice text and PDF first,
+"how long are database backups kept" (89 ms) found the backup schedule, "password rotation
+security policy" (66 ms) found the security policy, "red circular logo" (62 ms) put the red circle
+image first, and "remote work from home policy" (67 ms) found the remote work policy.
+
+**Bugs found:** RRF added a point for every chunk of the same asset in a list, so long documents
+could outrank a better single match; fixed with a per-list seen set and a unit test. A seed run
+failed with `PORT: Number must be greater than 0` because this shell exports `PORT=0` and
+production mode keeps the real environment; reran with `PORT=5061`. The withdrawn attempt had left
+working search files in the tree; I read and kept them, then fixed the ranking bug and added all
+the missing tests.
+
+**Outcome:** hybrid search and find-similar are complete, tenant-scoped and fast on demo data.
+Thresholds stayed at the AGENTS starting values because the demo results were already sensible.
+Frontend is next.

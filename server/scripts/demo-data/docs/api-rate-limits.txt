@@ -1,0 +1,1 @@
+API rate limits. Each client may send 300 requests per 15 minutes. Authentication routes allow 20 attempts per 15 minutes per address. A blocked client receives HTTP 429 with a retry hint. Request a higher limit from the platform team with a short capacity note.

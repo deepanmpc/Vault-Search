@@ -1,0 +1,1 @@
+Invoice payment terms. All invoices are due within 30 days of the invoice date. Late payments incur a 1.5 percent monthly interest charge. Vendors must quote a purchase order number on every invoice. Payments above 10,000 need finance director approval. Remittance advice goes to accounts@acme.example.

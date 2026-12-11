@@ -1,0 +1,1 @@
+Database backup schedule. Full backups run every night at 02:00 UTC. Daily backups are kept for 30 days, monthly backups for 12 months. The restore drill runs every quarter and the result is recorded in the operations log. Backups are encrypted at rest.

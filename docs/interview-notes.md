@@ -505,6 +505,106 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 6 — Hybrid search and find-similar
+
+### Strong points (say these)
+
+1. **Three ranked lists, one fused answer.** Semantic text (MiniLM), semantic image (CLIP) and
+   keyword (`$text` on the chunk text) have scores on different scales. RRF uses only the rank:
+   `1 / (60 + rank)`. No threshold calibration between models is needed.
+
+2. **An asset gets one rank per list.** My first version added a point for every matching chunk,
+   so a long document with ten hits beat a better single match. `fuseRankedLists` now keeps a
+   `Set` per list and counts the asset once at its best rank. A unit test checks the exact score.
+
+3. **Filters run in the database first.** With `type` or `tags`, `candidateAssetIds` builds one
+   query on ready assets, then every embedding query is limited to those ids. With `type=document`
+   the CLIP encoder is never called; a spy in the test proves it.
+
+4. **The keyword leg can fail without failing the search.** If the text index is missing or the
+   query has no tokens, the error is logged and the leg returns `[]`. The two semantic legs still
+   answer.
+
+5. **One vector conversion per request.** Each Mongo row becomes a `Float32Array` once in
+   `toItems`. `topK` then compares typed arrays, so 1,794 chunks stay fast.
+
+6. **One hydration query.** Fused ids go into a single `Asset.find({ _id: { $in }, orgId,
+   status: 'ready' })`. Pending or failed assets disappear there even if stale embeddings exist.
+   Tenant isolation is in the same filter.
+
+7. **Snippets are short and clean.** The best chunk is collapsed to single spaces, cut at a word
+   boundary and capped at 220 characters with an ellipsis. Images use their description or title.
+
+8. **Find-similar reuses stored vectors.** An image compares its CLIP vector with other images.
+   A document or note compares its first chunk with every text vector. Nothing is re-embedded.
+   A missing asset is 404, an asset that is not ready is 409.
+
+9. **Thresholds stayed at the starting values.** On the demo data `MIN_TEXT_SCORE` 0.25 and
+   `MIN_CLIP_SCORE` 0.18 kept the relevant hits and dropped unrelated chunks. I recorded the
+   results before deciding not to change them.
+
+10. **The demo seed is reproducible.** `scripts/seed-demo.js` creates one org, 22 documents
+    (including two PDFs), 2 notes and 10 generated images, then waits for ingestion. `--bulk=55`
+    adds long synthetic documents for a 1k-chunk check: 1,794 chunks in 25 s.
+
+11. **The tests use controlled vectors.** A search test can set the query vector and asset vector
+    directly, so cosine ranking is exact. `searchDeps` replaces the two model calls; no download
+    and no timing flake.
+
+12. **Measured latency at 1.8k chunks: 62–127 ms.** That includes one MiniLM query embedding, one
+    CLIP text embedding, loading the org vectors and hydration.
+
+### Real bugs found and fixed
+
+- **RRF counted every chunk of one asset separately.** A 300-chunk bulk document could collect
+  many points in one list. Fixed with a per-list seen set; the unit test asserts one point at
+  rank 1 even when the same asset appears again at rank 3.
+- **A stale search file from a withdrawn attempt still existed.** I read it, kept the working
+  parts, fixed the ranking bug and added the missing tests instead of rewriting blindly.
+- **An earlier seed run failed with `PORT: Number must be greater than 0`.** This shell exports
+  `PORT=0`, and in production mode the real environment wins. Running with `PORT=5061` fixed the
+  live seed; it is an environment quirk, not a code bug.
+
+### Sample queries on the seeded data (real models)
+
+| Query | Top result | Time |
+| --- | --- | --- |
+| invoice payment terms | invoice payment terms (txt, then the same-named PDF) | 127 ms |
+| how long are database backups kept | backup schedule | 89 ms |
+| password rotation security policy | security policy | 66 ms |
+| red circular logo | red circle logo (image) | 62 ms |
+| remote work from home policy | remote work policy | 67 ms |
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Tests after step 6 | 97 (6 fusion unit tests, 12 search integration tests) |
+| Lists fused | semantic-text, semantic-image, keyword |
+| RRF constant | 60 |
+| Top K per list | 50 |
+| Thresholds | text 0.25, image 0.18 |
+| Demo seed | 89 assets, 1,794 chunks, 25 s ingestion |
+| Query latency | 62–127 ms at 1,794 chunks |
+
+### Likely interview questions and short answers
+
+- **Why RRF and not a weighted score sum?** MiniLM cosine, CLIP cosine and Mongo textScore are not
+  comparable. RRF uses only positions, so it needs no per-model calibration.
+- **Why not trust the vector score for the final ranking?** The final score answers "how many
+  lists liked this, and how high", which is exactly what hybrid search wants. The raw cosine is
+  still used as the gate and inside `similar`.
+- **Why load all vectors in Node?** It keeps plain MongoDB working and avoids a vector database
+  for this MVP. The limit is roughly 10–20k chunks per org; the upgrade path is Atlas Vector
+  Search with the same stored vectors.
+- **How is tenancy enforced in search?** Every query includes the `orgId` from the token. A test
+  with two orgs proves the other org sees zero results.
+- **Why can a keyword-only result appear above a semantic one?** Each list contributes points by
+  rank. A keyword hit at rank 1 and a semantic hit at rank 5 can beat a lone semantic hit at rank
+  1. That is the point of fusion.
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.
