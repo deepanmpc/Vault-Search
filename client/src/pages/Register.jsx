@@ -71,7 +71,10 @@ export default function Register() {
     >
       <form className="space-y-4" onSubmit={handleSubmit} noValidate>
         {formError && (
-          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
             {formError}
           </p>
         )}

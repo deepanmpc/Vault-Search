@@ -8,21 +8,38 @@ import { z } from 'zod';
 const isDevelopment = !process.env.NODE_ENV || process.env.NODE_ENV === 'development';
 dotenv.config({ override: isDevelopment });
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(5000),
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
-  JWT_EXPIRES_IN: z.string().min(1).default('8h'),
-  CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL'),
-  UPLOAD_DIR: z.string().min(1).default('./uploads'),
-  MAX_FILE_MB: z.coerce.number().positive().default(10),
-  // .env values are strings; convert to a real boolean here so the rest of the code stays simple.
-  WARM_MODELS_ON_BOOT: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(5000),
+    MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+    JWT_SECRET: z
+      .string()
+      .min(16, 'JWT_SECRET must be at least 16 characters')
+      // The template placeholder is never a real secret.
+      .refine((value) => value !== 'change-me-to-a-long-random-string', {
+        message: 'JWT_SECRET must not be the example placeholder',
+      }),
+    JWT_EXPIRES_IN: z.string().min(1).default('8h'),
+    CLIENT_ORIGIN: z.string().url('CLIENT_ORIGIN must be a valid URL'),
+    UPLOAD_DIR: z.string().min(1).default('./uploads'),
+    MAX_FILE_MB: z.coerce.number().positive().default(10),
+    // .env values are strings; convert to a real boolean here so the rest of the code stays simple.
+    WARM_MODELS_ON_BOOT: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  })
+  // Production needs a longer secret than development or tests.
+  .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production' && data.JWT_SECRET.length < 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_SECRET'],
+        message: 'JWT_SECRET must be at least 32 characters in production',
+      });
+    }
+  });
 
 const parsed = envSchema.safeParse(process.env);
 

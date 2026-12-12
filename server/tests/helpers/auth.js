@@ -1,6 +1,7 @@
 // Test helpers for accounts: unique emails and a ready-to-use admin token.
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { expect } from 'vitest';
 import { app } from '../../src/app.js';
 
 export const PASSWORD = 'Password123';
@@ -39,6 +40,9 @@ export async function registerOrg(overrides = {}) {
 // The common setup in one call: a new org plus its admin token and ids.
 export async function createOrgAndLogin(overrides = {}) {
   const response = await registerOrg(overrides);
+  // Assert here, where status and body still exist, so a failed setup does not
+  // surface ten lines later as "cannot read id of undefined".
+  expect(response.status, JSON.stringify(response.body)).toBe(201);
   return {
     token: response.body.token,
     user: response.body.user,

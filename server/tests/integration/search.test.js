@@ -325,9 +325,7 @@ describe('GET /api/search boundaries', () => {
 
     const response = await searchAs(admin.token, '?q=policy&tags=finance&type=document');
 
-    expect(response.body.results.map((item) => item.assetId)).toEqual([
-      financeDoc._id.toString(),
-    ]);
+    expect(response.body.results.map((item) => item.assetId)).toEqual([financeDoc._id.toString()]);
   });
 });
 

@@ -6,7 +6,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { app } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { clearCollections, startTestDb, stopTestDb } from '../helpers/db.js';
-import { authedRequest, createMember, createOrgAndLogin, login, PASSWORD } from '../helpers/auth.js';
+import {
+  authedRequest,
+  createMember,
+  createOrgAndLogin,
+  login,
+  PASSWORD,
+} from '../helpers/auth.js';
+import { embedTexts as fakeEmbedTexts } from '../helpers/fakeEmbedding.js';
+import { searchDeps } from '../../src/services/searchService.js';
 
 const MISSING_ID = '000000000000000000000000';
 
@@ -45,16 +53,23 @@ const UNAUTHORIZED_CASES = [
   ['three fake segments', 'Bearer aaa.bbb.ccc'],
 ];
 
+// The member search check must not load a real model in tests.
+const originalSearchDeps = { ...searchDeps };
+searchDeps.embedTexts = fakeEmbedTexts;
+searchDeps.embedQueryForClip = async (text) => (await fakeEmbedTexts([text]))[0];
+
 beforeAll(startTestDb);
-afterAll(stopTestDb);
+afterAll(async () => {
+  Object.assign(searchDeps, originalSearchDeps);
+  await stopTestDb();
+});
 afterEach(clearCollections);
 
 function signFor(user, options = {}) {
-  return jwt.sign(
-    { sub: user.id, orgId: user.orgId, role: user.role },
-    env.JWT_SECRET,
-    { expiresIn: '8h', ...options },
-  );
+  return jwt.sign({ sub: user.id, orgId: user.orgId, role: user.role }, env.JWT_SECRET, {
+    expiresIn: '8h',
+    ...options,
+  });
 }
 
 describe('authentication gate', () => {

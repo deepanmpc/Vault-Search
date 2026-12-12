@@ -33,7 +33,9 @@ function Tile({ result }) {
           </span>
           {result.snippet && (
             <span className="mt-1 block text-xs leading-5 text-neutral-600">
-              {result.snippet.length > 90 ? `${result.snippet.slice(0, 90).trim()}…` : result.snippet}
+              {result.snippet.length > 90
+                ? `${result.snippet.slice(0, 90).trim()}…`
+                : result.snippet}
             </span>
           )}
         </span>

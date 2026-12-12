@@ -346,7 +346,10 @@ export default function Search() {
             {seed.missing ? (
               'this asset is no longer available'
             ) : seed.title ? (
-              <Link to={`/assets/${similarId}`} className="font-medium underline underline-offset-4">
+              <Link
+                to={`/assets/${similarId}`}
+                className="font-medium underline underline-offset-4"
+              >
                 {seed.title}
               </Link>
             ) : (
@@ -363,11 +366,7 @@ export default function Search() {
         </div>
       ) : (
         <>
-          <div
-            className="mt-5 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Filter by type"
-          >
+          <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filter by type">
             {TYPE_CHIPS.map((chip) => {
               const active = type === chip.value;
               return (
@@ -518,11 +517,7 @@ export default function Search() {
                 block.kind === 'images' ? (
                   <ImageResultGrid key={`images-${index}`} items={block.items} />
                 ) : (
-                  <SearchResultCard
-                    key={block.item.assetId}
-                    result={block.item}
-                    query={q}
-                  />
+                  <SearchResultCard key={block.item.assetId} result={block.item} query={q} />
                 ),
               )}
             </div>

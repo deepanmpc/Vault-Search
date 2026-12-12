@@ -21,9 +21,7 @@ export function UploadDropzone({ onUploaded }) {
   const idRef = useRef(0);
 
   const setItem = useCallback((id, patch) => {
-    setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-    );
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }, []);
 
   // One worker drains the queue, so files upload one at a time.
@@ -36,9 +34,7 @@ export function UploadDropzone({ onUploaded }) {
       setItem(id, { status: 'uploading', progress: 0 });
 
       try {
-        const asset = await assetsApi.upload(file, {}, (progress) =>
-          setItem(id, { progress }),
-        );
+        const asset = await assetsApi.upload(file, {}, (progress) => setItem(id, { progress }));
         setItem(id, { status: 'done', progress: 100 });
         onUploaded?.(asset);
       } catch (error) {
@@ -119,7 +115,11 @@ export function UploadDropzone({ onUploaded }) {
         <p className="mt-1 text-sm text-neutral-600">
           PNG, JPG, WEBP, PDF, TXT or MD. Up to {MAX_FILE_MB} MB each.
         </p>
-        <button type="button" className="btn-secondary mt-4" onClick={() => inputRef.current?.click()}>
+        <button
+          type="button"
+          className="btn-secondary mt-4"
+          onClick={() => inputRef.current?.click()}
+        >
           Choose files
         </button>
       </div>

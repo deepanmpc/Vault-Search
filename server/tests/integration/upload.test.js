@@ -18,7 +18,13 @@ vi.mock('../../src/services/ingestionQueue.js', () => ({
 import { app } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { Asset } from '../../src/models/Asset.js';
-import { authedRequest, createMember, createOrgAndLogin, login, PASSWORD } from '../helpers/auth.js';
+import {
+  authedRequest,
+  createMember,
+  createOrgAndLogin,
+  login,
+  PASSWORD,
+} from '../helpers/auth.js';
 import { clearCollections, startTestDb, stopTestDb } from '../helpers/db.js';
 
 const UPLOAD_ROOT = path.resolve(env.UPLOAD_DIR);
@@ -384,7 +390,11 @@ describe('missing files on disk', () => {
       .set('Authorization', `Bearer ${admin.token}`)
       .send({ title: 'Note', content: 'body' });
 
-    const response = await authedRequest(admin.token, 'get', `/api/assets/${note.body.asset.id}/file`);
+    const response = await authedRequest(
+      admin.token,
+      'get',
+      `/api/assets/${note.body.asset.id}/file`,
+    );
 
     expect(response.status).toBe(404);
     expect(response.body.error.message).toBe('This asset has no file');

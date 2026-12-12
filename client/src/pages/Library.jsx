@@ -336,7 +336,9 @@ export default function Library() {
           <button
             type="button"
             className={`px-3 py-2 text-sm font-medium ${
-              view === 'grid' ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'
+              view === 'grid'
+                ? 'bg-neutral-900 text-white'
+                : 'text-neutral-600 hover:bg-neutral-100'
             }`}
             aria-pressed={view === 'grid'}
             onClick={() => setView('grid')}
@@ -346,7 +348,9 @@ export default function Library() {
           <button
             type="button"
             className={`px-3 py-2 text-sm font-medium ${
-              view === 'list' ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'
+              view === 'list'
+                ? 'bg-neutral-900 text-white'
+                : 'text-neutral-600 hover:bg-neutral-100'
             }`}
             aria-pressed={view === 'list'}
             onClick={() => setView('list')}
@@ -491,7 +495,12 @@ export default function Library() {
           />
 
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn-secondary" onClick={closeNote} disabled={savingNote}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={closeNote}
+              disabled={savingNote}
+            >
               Cancel
             </button>
             <button type="submit" className="btn-primary" disabled={savingNote}>

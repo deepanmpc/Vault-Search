@@ -16,9 +16,7 @@ function fakeExtractor() {
     expect(options).toEqual({ pooling: 'mean', normalize: true });
     return {
       tolist: () =>
-        input.map((_, row) =>
-          Array.from({ length: 384 }, (_, column) => (row + 1) / (column + 1)),
-        ),
+        input.map((_, row) => Array.from({ length: 384 }, (_, column) => (row + 1) / (column + 1))),
     };
   };
 }

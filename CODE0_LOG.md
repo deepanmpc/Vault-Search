@@ -306,3 +306,31 @@ Step 10 section of `docs/interview-notes.md`.
 
 **Outcome:** the suite proves the security gates, tenant isolation, ingestion lifecycle and search
 boundaries deterministically, and fails below the coverage floor. No production behaviour changed.
+
+## Step 11 — Client tests and final hardening
+
+**Asked:** client tests (auth forms, route guards, UploadDropzone, Search page, `useAuthedObjectUrl`),
+then a hardening pass (security, tenant isolation, large inputs, failure modes, UX at 360px,
+2,000-chunk search latency, dead code/prettier), acceptance from a fresh `npm ci`, and a bug-bash table.
+
+**Produced:** 37 client tests in `client/src/tests/` (Vitest + RTL + jsdom; API mocked at the module
+boundary). A production JWT rule in `env.js` (min 32 chars in production, example placeholder
+rejected). Dependency upgrades within current majors (mongoose 8, zod 4, vitest 4,
+mongodb-memory-server 12, react-router-dom 6.30.x) and the unused `uuid` dependency removed.
+Prettier applied; no stray `console.log` in `src` (the env bootstrap uses `console.error` on purpose).
+
+**Verified by me:** fresh `npm ci`, then `npm test` (249 server + 37 client), `npm run lint` and
+`npm run build --workspace client` all pass. Live ad-hoc API on an in-memory MongoDB: org B got 404
+for org A's asset, file and thumbnail; a 300-char query returned 200; a 20,000-char note with 10 tags
+returned 202 and 20,001 chars returned 400; a 10 MB file returned 202; 50 sequential note creates all
+returned 202. Helmet `nosniff`/`SAMEORIGIN` present; CORS echoes only the configured client origin;
+cross-tenant 404 keeps the standard `{error:{code,message}}` shape. Search over 2,000 seeded chunks
+took about 30–40 ms per query (`tookMs` 30–40), so no hot-path change was made. The login page at
+360px shows no horizontal overflow.
+
+**Bugs found:** see the bug-bash table in `docs/interview-notes.md` (Step 11). Real findings: the
+production JWT rule first broke the test setup (fixed by restoring `NODE_ENV` to the schema and a
+32-char test secret); two server suites (access, isolation) reached real search and thus a real model
+download outside `search.test.js`, which timed out after 20 s on a machine without the cache — they
+now swap `searchDeps` like the search suite; and six `npm audit` advisories remain, all requiring
+major upgrades (mongoose 9 for `mongodb`, react-router-dom 7, nodemon/minimatch dev-only).

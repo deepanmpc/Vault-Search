@@ -5,9 +5,7 @@ export const MAX_TAGS = 10;
 export const MAX_TAG_LENGTH = 30;
 
 // Route params carry ids as strings; this rejects anything that is not a 24-char hex ObjectId.
-export const objectIdSchema = z
-  .string()
-  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
+export const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
 
 // Tags arrive as a comma string (forms) or an array (JSON). Store one clean shape.
 export function normalizeTags(raw) {

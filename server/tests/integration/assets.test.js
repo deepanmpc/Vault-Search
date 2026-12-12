@@ -44,6 +44,7 @@ function orgDir(orgId) {
 
 async function setupAdmin() {
   const response = await registerOrg();
+  expect(response.status, JSON.stringify(response.body)).toBe(201);
   return {
     token: response.body.token,
     user: response.body.user,
@@ -74,9 +75,7 @@ describe('POST /api/assets/upload', () => {
     expect(response.text).not.toContain('storagePath');
 
     const stored = await Asset.findById(response.body.asset.id);
-    expect(stored.storagePath).toMatch(
-      new RegExp(`^${admin.orgId}/[0-9a-f-]{36}\\.txt$`),
-    );
+    expect(stored.storagePath).toMatch(new RegExp(`^${admin.orgId}/[0-9a-f-]{36}\\.txt$`));
     expect(fs.existsSync(path.join(UPLOAD_ROOT, stored.storagePath))).toBe(true);
 
     // The file is only served by the authenticated route, never by a static path.
@@ -102,7 +101,10 @@ describe('POST /api/assets/upload', () => {
       .field('title', 'Quarterly report')
       .field('description', 'Numbers for Q3')
       .field('tags', 'Finance, Q3')
-      .attach('file', fixture('sample.pdf'), { filename: 'report.pdf', contentType: 'application/pdf' });
+      .attach('file', fixture('sample.pdf'), {
+        filename: 'report.pdf',
+        contentType: 'application/pdf',
+      });
 
     expect(response.status).toBe(202);
     expect(response.body.asset).toMatchObject({
@@ -211,7 +213,9 @@ describe('GET /api/assets/:id', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.asset.noteContent).toBe('We discussed the payment flow.');
 
-    const list = await request(app).get('/api/assets').set('Authorization', `Bearer ${admin.token}`);
+    const list = await request(app)
+      .get('/api/assets')
+      .set('Authorization', `Bearer ${admin.token}`);
     expect(list.body.items[0]).not.toHaveProperty('noteContent');
   });
 

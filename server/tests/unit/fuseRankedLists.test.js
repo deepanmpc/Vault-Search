@@ -6,10 +6,9 @@ const list = (source, items) => ({ source, items });
 
 describe('fuseRankedLists', () => {
   it('scores one list as 1 / (k + rank)', () => {
-    const fused = fuseRankedLists(
-      [list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])],
-      { k: 60 },
-    );
+    const fused = fuseRankedLists([list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])], {
+      k: 60,
+    });
 
     expect(fused.map((entry) => entry.assetId)).toEqual(['a', 'b']);
     expect(fused[0].score).toBeCloseTo(1 / 61, 12);
@@ -62,14 +61,12 @@ describe('fuseRankedLists', () => {
   });
 
   it('uses a larger k to flatten rank differences', () => {
-    const small = fuseRankedLists(
-      [list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])],
-      { k: 1 },
-    );
-    const large = fuseRankedLists(
-      [list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])],
-      { k: 60 },
-    );
+    const small = fuseRankedLists([list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])], {
+      k: 1,
+    });
+    const large = fuseRankedLists([list('semantic-text', [{ assetId: 'a' }, { assetId: 'b' }])], {
+      k: 60,
+    });
 
     expect(small[0].score - small[1].score).toBeGreaterThan(large[0].score - large[1].score);
   });

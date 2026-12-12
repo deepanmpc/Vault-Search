@@ -14,14 +14,24 @@ import { app } from '../../src/app.js';
 import { Asset } from '../../src/models/Asset.js';
 import { Embedding } from '../../src/models/Embedding.js';
 import { authedRequest, createOrgAndLogin } from '../helpers/auth.js';
+import { embedTexts as fakeEmbedTexts } from '../helpers/fakeEmbedding.js';
+import { searchDeps } from '../../src/services/searchService.js';
 import { clearCollections, startTestDb, stopTestDb } from '../helpers/db.js';
+
+// Search must not load a real model in tests: offline, slow and non-deterministic.
+const originalSearchDeps = { ...searchDeps };
+searchDeps.embedTexts = fakeEmbedTexts;
+searchDeps.embedQueryForClip = async (text) => (await fakeEmbedTexts([text]))[0];
 
 beforeAll(async () => {
   await startTestDb();
   // The search keyword leg needs the text index built before it can be read.
   await Embedding.init();
 });
-afterAll(stopTestDb);
+afterAll(async () => {
+  Object.assign(searchDeps, originalSearchDeps);
+  await stopTestDb();
+});
 afterEach(clearCollections);
 
 async function seedOrgA() {
@@ -81,11 +91,7 @@ describe('org B cannot touch org A assets', () => {
     const { orgA, asset } = await seedOrgA();
 
     const detail = await authedRequest(orgA.token, 'get', `/api/assets/${asset._id}`);
-    const similar = await authedRequest(
-      orgA.token,
-      'get',
-      `/api/search/similar/${asset._id}`,
-    );
+    const similar = await authedRequest(orgA.token, 'get', `/api/search/similar/${asset._id}`);
 
     expect(detail.status).toBe(200);
     expect(detail.body.asset.title).toBe('Private report');

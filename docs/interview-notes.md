@@ -1009,6 +1009,68 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 11 — Client tests and final hardening
+
+### What was added
+
+- **Client tests (37)** in `client/src/tests/`: auth-form validation and server-error mapping,
+  ProtectedRoute/AdminRoute redirects (a member never sees Team), UploadDropzone type/size rejection
+  and progress, Search page debounce/states/URL-sync/stale-abort/find-similar, `useAuthedObjectUrl`
+  create-and-revoke, and the API modules. The API is mocked at the module boundary (`vi.mock`), so
+  the suite needs no network and no server.
+- **Production JWT rule** in `server/src/config/env.js`: at least 32 characters when
+  `NODE_ENV=production`, and the `.env.example` placeholder is rejected everywhere.
+- **Upgrades within current majors:** mongoose 8, zod 4, vitest 4 (server and client share one
+  major), `@vitest/coverage-v8` 4, mongodb-memory-server 12, react-router-dom 6.30.x. The unused
+  `uuid` dependency was removed (the code uses `node:crypto` `randomUUID`).
+
+### Bug-bash table
+
+| Finding | Severity | Fix / commit |
+| --- | --- | --- |
+| No production JWT length rule; the example placeholder would boot as a secret | Medium | `env.js`: 32-char minimum in production + placeholder rejected; a too-short production secret exits before listen |
+| My env edit dropped `NODE_ENV` from the schema, so rate-limit `skip` never fired in tests (429s) | High (test-only) | Restored `NODE_ENV`; pinned the test secret to 32 chars in `tests/setup.js` |
+| `access` and `isolation` suites called real search (real MiniLM download) and timed out at 20 s offline | High (test-only) | Both suites now swap `searchDeps` for the fake embedder, like `search.test.js` |
+| Test helpers read `response.body.organization.id` with no status check, so a 429 read as "cannot read id of undefined" | Low (test-only) | `createOrgAndLogin`/`setupAdmin` assert 201 with the body in the message |
+| 6 `npm audit` advisories left: `mongodb` critical via mongoose 8, `react-router` high, `nodemon`/`minimatch` moderate (dev-only) | Medium | Deferred major bumps (mongoose 9, react-router-dom 7); non-breaking `audit fix` applied. Documented in README |
+| Unused `uuid` dependency | Low | Removed from `server/package.json` |
+
+### Verified live (ad-hoc in-memory API, then stopped)
+
+- Tenant isolation: org B received **404** for org A's asset, file and thumbnail; search stayed scoped.
+- Large inputs: 300-char query → 200; 20,000-char note + 10 tags → 202; 20,001 chars → 400;
+  10 MB file → 202; 50 sequential creates → all 202.
+- Headers/CORS: Helmet `x-content-type-options: nosniff` and `x-frame-options: SAMEORIGIN`;
+  `Access-Control-Allow-Origin` is only the configured client origin.
+- Performance: 2,000 seeded text chunks, three searches: server `tookMs` 40 / 33 / 30 (wall 45 / 35 /
+  31 ms). No hot-path optimisation was needed; the cosine scan already selects only
+  `assetId text vector`.
+- UX: login page at 360px has no horizontal overflow (scrollWidth == clientWidth == 360).
+- Fresh-clone acceptance: `rm -rf node_modules && npm ci`, then `npm test` (249 server + 37 client),
+  `npm run lint`, `npm run build --workspace client` — all pass.
+
+### Not re-run live here
+
+Kill-server-mid-upload, corrupt PDF, zero-byte file and EXIF rotation are covered by the server
+suites (`upload`, `ingestion`, `imageService` units) rather than a manual browser run; a real
+two-browser-profile test was replaced by direct API cross-tenant calls with two org tokens, which
+test the same server rule more precisely.
+
+### Likely interview questions and short answers
+
+- **Why mock at the API-module boundary instead of MSW?** The components already funnel every call
+  through `api/*`; mocking that boundary tests the real UI wiring with no server and no network.
+- **Why is the production secret rule in the schema, not at boot checks elsewhere?** One place
+  validates the whole environment; a bad secret fails fast with every other missing variable.
+- **Why leave audit findings open?** The remaining fixes are breaking majors (mongoose 9,
+  react-router-dom 7). I applied everything non-breaking and recorded the rest with their upgrade
+  path instead of forcing a breaking change at the end of a step.
+- **What did the 2,000-chunk timing prove?** Search is ~30 ms at that size, so the simple full-scan
+  cosine is fine here; an ANN index would be complexity without a measured problem.
+
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.

@@ -172,9 +172,13 @@ export async function search({ orgId, q, type, tags, limit = 20 }) {
   };
 
   const [textRows, imageRows, keywordRows, [qText], qClip] = await Promise.all([
-    Embedding.find({ ...scope, modality: 'text' }).select('assetId text vector').lean(),
+    Embedding.find({ ...scope, modality: 'text' })
+      .select('assetId text vector')
+      .lean(),
     includeImages
-      ? Embedding.find({ ...scope, modality: 'image' }).select('assetId vector').lean()
+      ? Embedding.find({ ...scope, modality: 'image' })
+          .select('assetId vector')
+          .lean()
       : [],
     keywordHits({ orgId, q, candidateIds }),
     searchDeps.embedTexts([q]),

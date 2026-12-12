@@ -63,9 +63,24 @@ describe('error mapping', () => {
     ['a duplicate key error', duplicateError, 409, 'CONFLICT'],
     ['a malformed JSON body', parseError, 400, 'VALIDATION_ERROR'],
     ['an oversized JSON body', tooLargeError, 413, 'PAYLOAD_TOO_LARGE'],
-    ['an oversized upload', new multer.MulterError('LIMIT_FILE_SIZE', 'file'), 413, 'PAYLOAD_TOO_LARGE'],
-    ['a rejected upload', new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'file'), 400, 'VALIDATION_ERROR'],
-    ['an AppError', (Fresh) => new Fresh('RATE_LIMITED', 429, 'Too many requests'), 429, 'RATE_LIMITED'],
+    [
+      'an oversized upload',
+      new multer.MulterError('LIMIT_FILE_SIZE', 'file'),
+      413,
+      'PAYLOAD_TOO_LARGE',
+    ],
+    [
+      'a rejected upload',
+      new multer.MulterError('LIMIT_UNEXPECTED_FILE', 'file'),
+      400,
+      'VALIDATION_ERROR',
+    ],
+    [
+      'an AppError',
+      (Fresh) => new Fresh('RATE_LIMITED', 429, 'Too many requests'),
+      429,
+      'RATE_LIMITED',
+    ],
   ];
 
   it.each(cases)('maps %s', async (_label, error, status, code) => {

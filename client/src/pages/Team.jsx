@@ -108,7 +108,9 @@ export default function Team() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Admin</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+            Admin
+          </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900">Team</h1>
           <p className="mt-2 text-neutral-600">
             Everyone here shares one vault. Only admins can add or remove people.

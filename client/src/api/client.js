@@ -50,7 +50,8 @@ api.interceptors.response.use(
 
     const normalized = new ApiError({
       code: body?.code ?? (error.response ? 'INTERNAL_ERROR' : 'NETWORK_ERROR'),
-      message: body?.message ?? (error.response ? 'Something went wrong.' : 'Cannot reach the server.'),
+      message:
+        body?.message ?? (error.response ? 'Something went wrong.' : 'Cannot reach the server.'),
       details: body?.details,
       status: error.response?.status ?? 0,
     });

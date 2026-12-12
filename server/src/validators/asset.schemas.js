@@ -33,8 +33,14 @@ export const patchAssetSchema = z
     description: description.optional(),
     tags: tagsSchema,
   })
-  .refine((value) => value.title !== undefined || value.description !== undefined || value.tags !== undefined, {
-    message: 'At least one of title, description or tags is required',
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined || value.description !== undefined || value.tags !== undefined,
+    {
+      message: 'At least one of title, description or tags is required',
+    },
+  );
 
-export const assetIdParamsSchema = z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id') });
+export const assetIdParamsSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid id'),
+});

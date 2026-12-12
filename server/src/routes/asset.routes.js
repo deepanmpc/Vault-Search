@@ -50,10 +50,6 @@ router.patch(
 );
 
 router.delete('/:id', validate({ params: assetIdParamsSchema }), asyncHandler(remove));
-router.post(
-  '/:id/reprocess',
-  validate({ params: assetIdParamsSchema }),
-  asyncHandler(reprocess),
-);
+router.post('/:id/reprocess', validate({ params: assetIdParamsSchema }), asyncHandler(reprocess));
 
 export default router;

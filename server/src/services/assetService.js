@@ -133,9 +133,7 @@ export async function stats(orgId) {
   ]);
 
   const fill = (keys, rows) =>
-    Object.fromEntries(
-      keys.map((key) => [key, rows.find((row) => row._id === key)?.count ?? 0]),
-    );
+    Object.fromEntries(keys.map((key) => [key, rows.find((row) => row._id === key)?.count ?? 0]));
 
   return {
     byType: fill(['document', 'image', 'note'], typeRows),
@@ -208,10 +206,7 @@ export async function markProcessing(assetId) {
 }
 
 export async function markReady(assetId, chunkCount = 0) {
-  await Asset.updateOne(
-    { _id: assetId },
-    { status: 'ready', chunkCount, errorMessage: null },
-  );
+  await Asset.updateOne({ _id: assetId }, { status: 'ready', chunkCount, errorMessage: null });
 }
 
 export async function markFailed(assetId, message) {

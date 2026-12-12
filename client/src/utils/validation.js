@@ -100,7 +100,9 @@ export function validateAssetMeta(values) {
 export function mapServerErrors(error) {
   const failures = {};
   for (const detail of error?.details ?? []) {
-    const field = String(detail.path ?? '').split('.').pop();
+    const field = String(detail.path ?? '')
+      .split('.')
+      .pop();
     if (field && !failures[field]) failures[field] = detail.message;
   }
   return failures;

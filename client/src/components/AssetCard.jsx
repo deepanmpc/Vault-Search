@@ -57,7 +57,10 @@ function Meta({ asset }) {
       {asset.tags?.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1" aria-label="Tags">
           {asset.tags.map((tag) => (
-            <li key={tag} className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">
+            <li
+              key={tag}
+              className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600"
+            >
               {tag}
             </li>
           ))}

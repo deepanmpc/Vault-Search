@@ -21,7 +21,8 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
    cp server/.env.example server/.env
    ```
 
-   `JWT_SECRET` must be at least 16 characters. `MONGODB_URI` defaults to
+   `JWT_SECRET` must be at least 16 characters (32 in production; the example placeholder is
+   rejected). `MONGODB_URI` defaults to
    `mongodb://127.0.0.1:27017/vaultsearch`.
 
 3. Start API and client together:
@@ -61,16 +62,28 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 | `node server/scripts/smoke-embeddings.js` | Manual real-model check: embeds 3 sentences and 2 images, prints dims and similarity matrices |
 | `node server/scripts/seed-demo.js` | Seed a demo org with 22 documents, 2 notes and 10 images, then ingest them. Add `--queries` for 5 sample searches, `--bulk=55` for a ~1k-chunk timing check |
 
-## Testing (server)
+## Testing
 
-`npm test --workspace server` runs 249 deterministic tests (about 30 s): no network, no model
-downloads, embeddings replaced by fakes, an in-memory MongoDB per file, and isolated data per
-test. Tables cover every protected route (401 without a token), every admin route (403 for a
-member), tenant isolation for every asset and search endpoint, upload validation, ingestion
-states and recovery, search ranking and `q` bounds (0, 1, 300, 301), and the error shape.
-`GET /api/health` is public: with the database down it still answers `200 {status:'ok', db:'down'}`
-— the status field describes the process, not the database — so a load balancer keeps sending
-requests while Mongo reconnects.
+`npm test` runs the server and client suites.
+
+Server: `npm test --workspace server` runs 249 deterministic tests (about 30 s): no network, no model
+downloads, embeddings replaced by fakes (`searchDeps` is swapped in every suite that reaches search),
+an in-memory MongoDB per file, and isolated data per test. Tables cover every protected route (401
+without a token), every admin route (403 for a member), tenant isolation for every asset and search
+endpoint, upload validation, ingestion states and recovery, search ranking and `q` bounds (0, 1, 300,
+301), and the error shape. `GET /api/health` is public: with the database down it still answers
+`200 {status:'ok', db:'down'}` — the status field describes the process, not the database — so a
+load balancer keeps sending requests while Mongo reconnects.
+
+Client: `npm test --workspace client` runs 37 tests (Vitest + Testing Library + jsdom) in
+`client/src/tests/`: Login/Register validation and server errors, ProtectedRoute/AdminRoute
+redirects, UploadDropzone type/size/progress, the Search page (debounce, states, URL sync, abort,
+find-similar), `useAuthedObjectUrl` create/revoke, and the API modules. The API layer is mocked at
+the module boundary, so no network is needed.
+
+Security note: `npm audit` is kept to the advisories that need a major upgrade — `mongodb` via
+mongoose 8 (the fix is mongoose 9) and `react-router` 6 (the fix is react-router-dom 7). Both are
+deferred major bumps, not ignored bugs; `npm audit fix` non-breaking updates are applied.
 
 ## Known limitations
 
@@ -124,7 +137,7 @@ Step 10 of 12: tested server. The client signs in, restores the session, shows a
 shell, lets admins manage team members, uploads files, writes notes, watches processing, filters
 the library, edits metadata and deletes assets, and now searches documents, notes and images by
 meaning with type and tag filters and find-similar. The server suite (249 tests, coverage
-gates) proves the API, tenant isolation and ingestion; client tests are step 11.
+gates) proves the API, tenant isolation and ingestion; client tests (37) are in step 11.
 
 The API is complete through hybrid search. Uploads answer `202` with `status: pending`; a worker
 extracts text, chunks it, embeds it and marks the asset `ready` (or `failed` after three attempts).

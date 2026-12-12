@@ -58,7 +58,9 @@ export function chunkText(text, { size = 800, overlap = 100 } = {}) {
     throw new Error('overlap must be an integer >= 0 and smaller than size');
   }
 
-  const clean = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  const clean = String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
   if (!clean) return [];
 
   const chunks = [];

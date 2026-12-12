@@ -7,7 +7,13 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 const ignore = {
-  ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'server/uploads/**', 'package-lock.json'],
+  ignores: [
+    '**/node_modules/**',
+    '**/dist/**',
+    '**/coverage/**',
+    'server/uploads/**',
+    'package-lock.json',
+  ],
 };
 
 const baseRules = {
@@ -64,6 +70,23 @@ export default [
       'react/jsx-uses-vars': 'error',
       'react/react-in-jsx-scope': 'off',
       'react-refresh/only-export-components': 'warn',
+    },
+  },
+  // Client test files may use Vitest globals (globals: true in vitest.config.js).
+  {
+    files: ['client/src/tests/**/*.{js,jsx}'],
+    languageOptions: {
+      globals: {
+        describe: 'readonly',
+        it: 'readonly',
+        test: 'readonly',
+        expect: 'readonly',
+        beforeAll: 'readonly',
+        beforeEach: 'readonly',
+        afterAll: 'readonly',
+        afterEach: 'readonly',
+        vi: 'readonly',
+      },
     },
   },
 ];

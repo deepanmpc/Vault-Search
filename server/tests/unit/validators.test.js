@@ -1,14 +1,23 @@
 // Pure schema tests: a request either has the clean shape the controller expects,
 // or it never reaches the controller. No database, no HTTP, no queue.
 import { describe, expect, it } from 'vitest';
-import { createMemberSchema, loginSchema, registerSchema } from '../../src/validators/auth.schemas.js';
+import {
+  createMemberSchema,
+  loginSchema,
+  registerSchema,
+} from '../../src/validators/auth.schemas.js';
 import {
   createNoteSchema,
   listQuerySchema,
   patchAssetSchema,
   uploadMetaSchema,
 } from '../../src/validators/asset.schemas.js';
-import { MAX_TAGS, normalizeTags, objectIdSchema, tagsSchema } from '../../src/validators/common.js';
+import {
+  MAX_TAGS,
+  normalizeTags,
+  objectIdSchema,
+  tagsSchema,
+} from '../../src/validators/common.js';
 import { searchQuerySchema } from '../../src/validators/search.schemas.js';
 
 describe('normalizeTags', () => {
@@ -58,12 +67,9 @@ describe('objectIdSchema', () => {
     },
   );
 
-  it.each(['xyz', 'a'.repeat(23), 'a'.repeat(25), 'g'.repeat(24), ''])(
-    'rejects %s',
-    (value) => {
-      expect(objectIdSchema.safeParse(value).success).toBe(false);
-    },
-  );
+  it.each(['xyz', 'a'.repeat(23), 'a'.repeat(25), 'g'.repeat(24), ''])('rejects %s', (value) => {
+    expect(objectIdSchema.safeParse(value).success).toBe(false);
+  });
 });
 
 describe('auth and team schemas', () => {
@@ -111,8 +117,12 @@ describe('asset schemas', () => {
   });
 
   it('a note needs a title and a body, and the body is capped at 20,000', () => {
-    expect(createNoteSchema.safeParse({ title: 'T', content: 'x'.repeat(20000) }).success).toBe(true);
-    expect(createNoteSchema.safeParse({ title: 'T', content: 'x'.repeat(20001) }).success).toBe(false);
+    expect(createNoteSchema.safeParse({ title: 'T', content: 'x'.repeat(20000) }).success).toBe(
+      true,
+    );
+    expect(createNoteSchema.safeParse({ title: 'T', content: 'x'.repeat(20001) }).success).toBe(
+      false,
+    );
     expect(createNoteSchema.safeParse({ title: 'T' }).success).toBe(false);
     expect(createNoteSchema.safeParse({ content: 'body' }).success).toBe(false);
   });
@@ -120,7 +130,14 @@ describe('asset schemas', () => {
   it('listing defaults page and limit, and enforces the bounds', () => {
     expect(listQuerySchema.parse({})).toMatchObject({ page: 1, limit: 20 });
     expect(listQuerySchema.parse({ page: '2', limit: '50' })).toMatchObject({ page: 2, limit: 50 });
-    for (const bad of [{ limit: '0' }, { limit: '51' }, { limit: 'abc' }, { page: '0' }, { page: '1.5' }, { type: 'video' }]) {
+    for (const bad of [
+      { limit: '0' },
+      { limit: '51' },
+      { limit: 'abc' },
+      { page: '0' },
+      { page: '1.5' },
+      { type: 'video' },
+    ]) {
       expect(listQuerySchema.safeParse(bad).success).toBe(false);
     }
   });

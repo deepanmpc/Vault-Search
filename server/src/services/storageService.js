@@ -51,7 +51,11 @@ export async function deleteAbsolute(absolutePath) {
 }
 
 function safeFilename(name) {
-  return String(name ?? 'download').replace(/["\r\n]/g, '').slice(0, 200) || 'download';
+  return (
+    String(name ?? 'download')
+      .replace(/["\r\n]/g, '')
+      .slice(0, 200) || 'download'
+  );
 }
 
 // Stream a stored file through an authenticated route. Never used from static middleware.

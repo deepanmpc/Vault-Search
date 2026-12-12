@@ -23,22 +23,18 @@ function ImagePreview({ url, title }) {
   const { objectUrl, error, loading } = useAuthedObjectUrl(url);
 
   if (loading) return <PreviewMessage>Loading preview…</PreviewMessage>;
-  if (error || !objectUrl) return <PreviewMessage>{error ?? 'Preview unavailable.'}</PreviewMessage>;
+  if (error || !objectUrl)
+    return <PreviewMessage>{error ?? 'Preview unavailable.'}</PreviewMessage>;
 
-  return (
-    <img
-      src={objectUrl}
-      alt={title}
-      className="max-h-[65vh] w-full object-contain"
-    />
-  );
+  return <img src={objectUrl} alt={title} className="max-h-[65vh] w-full object-contain" />;
 }
 
 function PdfPreview({ url, title }) {
   const { objectUrl, error, loading } = useAuthedObjectUrl(url);
 
   if (loading) return <PreviewMessage>Loading PDF…</PreviewMessage>;
-  if (error || !objectUrl) return <PreviewMessage>{error ?? 'Preview unavailable.'}</PreviewMessage>;
+  if (error || !objectUrl)
+    return <PreviewMessage>{error ?? 'Preview unavailable.'}</PreviewMessage>;
 
   return (
     <div className="w-full">
@@ -383,7 +379,10 @@ export default function AssetDetail() {
             {asset.originalName && (
               <div className="flex justify-between gap-3">
                 <dt className="text-neutral-500">File</dt>
-                <dd className="max-w-[60%] truncate font-medium text-neutral-800" title={asset.originalName}>
+                <dd
+                  className="max-w-[60%] truncate font-medium text-neutral-800"
+                  title={asset.originalName}
+                >
                   {asset.originalName}
                 </dd>
               </div>

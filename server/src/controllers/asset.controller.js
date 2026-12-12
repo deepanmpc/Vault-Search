@@ -28,8 +28,7 @@ export async function file(req, res) {
   if (!asset.storagePath) throw new AppError('NOT_FOUND', 404, 'This asset has no file');
 
   // Images and PDFs open in the browser; other text files download.
-  const inline =
-    asset.mimeType?.startsWith('image/') || asset.mimeType === 'application/pdf';
+  const inline = asset.mimeType?.startsWith('image/') || asset.mimeType === 'application/pdf';
 
   await storageService.streamFile(res, asset.storagePath, {
     mimeType: asset.mimeType,
