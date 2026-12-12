@@ -9,6 +9,8 @@ node_modules/
 # uploaded files, but keep the folder
 server/uploads/*
 !server/uploads/.gitkeep
+uploads/
+server/uploads/
 
 # build output and reports
 dist/
