@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "models:download": "node scripts/prefetch-models.js"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

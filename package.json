@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "build": "npm run build --workspace client"
+    "build": "npm run build --workspace client",
+    "models:download": "npm run models:download --workspace server"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

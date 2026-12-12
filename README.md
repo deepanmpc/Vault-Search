@@ -51,6 +51,19 @@ and search wait for the download to finish. See
 [docs/setup.md](docs/setup.md) for the full setup, the
 env-variable table and the port notes.
 
+## Run with Docker
+
+You need Docker with the Compose plugin. One command starts MongoDB, the API and the client:
+
+```bash
+cp .env.docker.example .env.docker   # then set a real JWT_SECRET in it
+docker compose up --build
+```
+
+Open http://localhost:5173. The API is at http://localhost:5050/api (host port 5050; on macOS AirPlay often uses 5000).
+
+Trade-off: the default image is smaller, but both models (about 690 MB) download on first use, so the first upload or search is slow. Build with `PREFETCH_MODELS=true` (target `runtime-prefetched`) to bake them in: bigger image, fast first request. Details and fixes: [docs/docker.md](docs/docker.md).
+
 ## What you can do
 
 - **Find an image by description.** Type "red circular logo" and get matching images, with no tags.
