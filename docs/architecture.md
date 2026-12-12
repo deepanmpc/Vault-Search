@@ -156,3 +156,20 @@ Indexes: Asset `{orgId, createdAt}`, `{orgId, type}`, `{orgId, tags}`, `{orgId, 
 | RRF fusion | Rank needs no calibration between MiniLM, CLIP and keyword scores | Thresholds still matter per list (0.25 text, 0.18 image) |
 | In-Node cosine scan | Plain local MongoDB keeps working; ~30–40 ms at 2,000 chunks measured | Brute force; beyond ~10–20k vectors/org move to Atlas Vector Search |
 | Deterministic fakes in tests | Hash-based vectors make ranking and lifecycle tests exact and offline | Tests prove our code, not the real model's quality (the smoke script covers that by hand) |
+
+## Data model
+
+Four collections, all with timestamps; every tenant-owned document has an indexed `orgId`:
+
+- **Organization** — `name`.
+- **User** — `orgId`, `name`, unique lowercase `email`, `passwordHash` (`select:false`, bcrypt 10 rounds), `role` (`admin`|`member`).
+- **Asset** — `orgId`, `ownerId`, `type` (`document`|`image`|`note`), `title`, `description`, `tags` (lowercase, unique, max 10), upload metadata, `storagePath`/`thumbnailPath` (never sent by the API), `noteContent` (notes only, returned only by `GET /assets/:id`), `status`, `attempts`, `chunkCount`.
+- **Embedding** — `orgId`, `assetId`, `modality` (`text`|`image`), `model`, `dim` (384 or 512), `chunkIndex`, chunk `text` (text only), L2-normalised `vector`.
+
+## Key design decisions and trade-offs
+
+- **Tenant id only from the JWT.** Every tenant query filters by `orgId` from the token; cross-org access returns `404`, not `403`, so probing ids learns nothing. Cost: one indexed user lookup per authenticated request — this buys immediate revocation on delete/role change.
+- **Local models, in-process queue, in-Node cosine.** Everything runs on one local MongoDB with no API keys. The cost is a large first model download, CPU-bound embedding with a single worker, and brute-force search that is fine to roughly 10–20k vectors per org (measured: about 30–40 ms per query at 2,000 chunks; 62–127 ms at 1,794 demo chunks).
+- **RRF instead of score blending.** Rank fusion needs no calibration between MiniLM, CLIP and keyword scores. Constants live in `server/src/config/searchConfig.js` (`TEXT_TOP_K=50, IMAGE_TOP_K=50, KEYWORD_TOP_K=50, RRF_K=60, MIN_TEXT_SCORE=0.25, MIN_CLIP_SCORE=0.18, DEFAULT_LIMIT=20, MAX_LIMIT=50`); thresholds are starting values tuned on the demo data.
+- **Files are never public.** Random stored names, MIME + extension allow-list, traversal guard in `storageService.resolvePath`, and every byte served through an authenticated, org-checked route.
+- **Deterministic tests.** Embeddings are replaced by a hash-based fake in three injectable seams (`modelLoader`, `ingestionDeps`, `searchDeps`); the delete-during-processing race, boot requeue and retry budget are all tested offline.
