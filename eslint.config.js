@@ -44,9 +44,9 @@ export default [
     files: ['server/src/utils/logger.js', 'server/src/config/env.js'],
     rules: { 'no-console': 'off' },
   },
-  // Manual scripts print to the terminal on purpose; they are not part of the API.
+    // Manual scripts print to the terminal on purpose; they are not part of the API.
   {
-    files: ['server/scripts/**/*.js'],
+    files: ['server/scripts/**/*.js', 'scripts/**/*.mjs'],
     rules: { 'no-console': 'off' },
   },
   // Client: browser globals and JSX.

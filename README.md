@@ -205,11 +205,25 @@ Capture list: [docs/screenshots/README.md](docs/screenshots/README.md).
 <td><b>Asset detail — document</b><br><img src="docs/screenshots/asset-detail-document.png" alt="Document asset detail" width="100%"></td>
 <td><b>Asset detail — image</b><br><img src="docs/screenshots/asset-detail-image.png" alt="Image asset detail" width="100%"></td>
 </tr>
+<tr>
+<td><b>Create workspace</b><br><img src="docs/screenshots/register.png" alt="Create workspace page" width="100%"></td>
+<td><b>Library — list view</b><br><img src="docs/screenshots/library-list.png" alt="Library list view with filters" width="100%"></td>
+</tr>
+<tr>
+<td><b>Upload in progress</b><br><img src="docs/screenshots/upload-progress.png" alt="Upload progress in the library" width="100%"></td>
+<td><b>New note</b><br><img src="docs/screenshots/new-note.png" alt="New note dialog" width="100%"></td>
+</tr>
+<tr>
+<td><b>Asset detail — PDF</b><br><img src="docs/screenshots/asset-detail-pdf.png" alt="PDF asset detail" width="100%"></td>
+<td><b>Failed asset</b><br><img src="docs/screenshots/asset-failed.png" alt="Failed asset with error and Reprocess button" width="100%"></td>
+</tr>
+<tr>
+<td><b>Member blocked from Team</b><br><img src="docs/screenshots/member-blocked.png" alt="Member redirected from the Team page" width="100%"></td>
+<td><b>Demo walkthrough (62 s)</b><br><img src="docs/screenshots/demo.gif" alt="Demo walkthrough: login, library, upload, two searches, image detail, find similar, team page" width="100%"></td>
+</tr>
 </table>
 
-Still TODO: `register.png`, `member-blocked.png`, `library-list.png`, `upload-progress.png`, `new-note.png`, `asset-detail-pdf.png`, `asset-failed.png`.
-
-Demo GIF/video: TODO — record a short walkthrough (upload → search by meaning → image search → find similar) as `docs/screenshots/demo.gif` or link a video here. Until then, run the seed and click through: the five `--queries` searches are a good script.
+Full-size video: [`demo.mp4`](docs/screenshots/demo.mp4). To re-capture everything: [docs/screenshots/README.md](docs/screenshots/README.md).
 
 ## AI development experience
 
@@ -232,8 +246,8 @@ Five concrete tasks (full detail in `CODE0_LOG.md`):
    `@vitest/coverage-v8` hoisting so `npm run coverage`
    resolves from the root vitest; seed counts 22 docs +
    2 notes + 10 images; model cache sizes measured on disk: MiniLM 97 MB, CLIP 595 MB). Coverage history: 93.42% was the Step 10 figure under vitest 3; 92.29% is current. Commit: `6c6535b`.
-   Anything the author must still do is marked `TODO`
-   (screenshots, demo link, publishing).
+   All screenshots and the demo GIF are present
+   (capture script: `scripts/capture-media.mjs`).
 
 ## Known limitations
 
