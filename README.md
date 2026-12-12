@@ -121,7 +121,7 @@ cp client/.env.example client/.env
 | `MAX_FILE_MB` | no | Default `10` |
 | `WARM_MODELS_ON_BOOT` | no | `true`/`false`, default `false` |
 
-`client/.env` needs `VITE_API_URL` (API base URL, e.g. `http://localhost:5050/api`). If `MAX_FILE_MB` changes on the server, update the matching client cap in `client/src/utils/uploadRules.js` too; the server always enforces its own value.
+`client/.env` needs `VITE_API_URL` (API base URL, e.g. `http://localhost:5000/api`). If `MAX_FILE_MB` changes on the server, update the matching client cap in `client/src/utils/uploadRules.js` too; the server always enforces its own value.
 
 ## Running the app
 
@@ -269,4 +269,4 @@ Future work (not built): search by uploading an image (`POST /api/search/by-imag
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). See `AGENTS.md` for the full scope, architecture and API contract, and [`docs/INTERVIEW_NOTES.md`](docs/INTERVIEW_NOTES.md) for component Q&A and [`docs/interview-notes.md`](docs/interview-notes.md) for the author's per-step notes.
+MIT — see [`LICENSE`](LICENSE). See `AGENTS.md` for the full scope, architecture and API contract, and [`docs/design-qa.md`](docs/design-qa.md) for the component Q&A and the author's per-step notes.
