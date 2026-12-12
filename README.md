@@ -170,6 +170,10 @@ All screenshots are 1280×900 with the demo seed loaded, in [`docs/screenshots/`
 
 ![Sign-in page](docs/screenshots/login.png)
 
+**Search home** — after sign-in, type a query or use an example ([`search-home.png`](docs/screenshots/search-home.png)):
+
+![Search home page](docs/screenshots/search-home.png)
+
 **Search by meaning** — `/?q=invoice payment terms` shows the result count, search time, highlighted text, and why each result matched ([`search-results.png`](docs/screenshots/search-results.png)):
 
 ![Search results for invoice payment terms](docs/screenshots/search-results.png)
@@ -181,6 +185,10 @@ All screenshots are 1280×900 with the demo seed loaded, in [`docs/screenshots/`
 **Find similar** — from any asset page, "Find similar" shows nearby assets ([`search-similar.png`](docs/screenshots/search-similar.png)):
 
 ![Find similar results](docs/screenshots/search-similar.png)
+
+**No results** — a query with no matches shows a clear empty panel ([`search-empty.png`](docs/screenshots/search-empty.png)):
+
+![No results page](docs/screenshots/search-empty.png)
 
 **Library** — stats, upload area, and grid view; uploads process in the background ([`library-grid.png`](docs/screenshots/library-grid.png)):
 
@@ -195,8 +203,6 @@ All screenshots are 1280×900 with the demo seed loaded, in [`docs/screenshots/`
 **Team admin** — members list and add-member form ([`team.png`](docs/screenshots/team.png)):
 
 ![Team page](docs/screenshots/team.png)
-
-Also present: [`search-home.png`](docs/screenshots/search-home.png) (search home after sign-in) and [`search-empty.png`](docs/screenshots/search-empty.png) (no-results panel).
 
 Still TODO: `register.png`, `member-blocked.png`, `library-list.png`, `upload-progress.png`, `new-note.png`, `asset-detail-pdf.png`, `asset-failed.png`. The capture list is in [`docs/screenshots/README.md`](docs/screenshots/README.md).
 
