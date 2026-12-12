@@ -44,11 +44,15 @@ The script prints the login email. The password is `Demo1234`:
 node server/scripts/seed-demo.js --queries
 ```
 
-On first use the models download once: MiniLM 97 MB and
-CLIP 595 MB. The app still opens, and `/api/health` shows
-the model state (`not_loaded → loading → ready`). Upload
-and search wait for the download to finish. See
-[docs/setup.md](docs/setup.md) for the full setup, the
+On first use the models download once: 699 MB in total
+(MiniLM 90 MB, CLIP text 254 MB, CLIP vision 352 MB). The
+app still opens, and `/api/health` shows the model state
+(`not_loaded → loading → ready`). Upload and search wait
+for the download to finish. For a smaller first download
+(180 MB), set `MODEL_DTYPE=q8` in `server/.env` — measured
+on the 5 seeded queries, top-1 results are unchanged.
+Full numbers: [docs/model-benchmarks.md](docs/model-benchmarks.md).
+See [docs/setup.md](docs/setup.md) for the full setup, the
 env-variable table and the port notes.
 
 ## Run with Docker
@@ -274,7 +278,7 @@ Top six only. Full list: [docs/limitations.md](docs/limitations.md).
 - **No OCR** — text inside images or scanned PDFs is not
   searchable; CLIP matches visual concepts only. A PDF with
   no text layer fails with 422.
-- **First use is slow** — models download on first upload or search (MiniLM cache 97 MB, CLIP cache 595 MB); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
+- **First use is slow** — models download on first upload or search (699 MB fp32; 180 MB with `MODEL_DTYPE=q8`, measured top-1 unchanged: [docs/model-benchmarks.md](docs/model-benchmarks.md)); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
 - **JWT in `localStorage`** (XSS tradeoff); no refresh tokens or logout denylist. `authenticate` reloads the user per request, so deletion and role changes take effect immediately.
 
 ## License

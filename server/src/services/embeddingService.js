@@ -9,6 +9,7 @@ import {
   pipeline,
 } from '@huggingface/transformers';
 import sharp from 'sharp';
+import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
 export const TEXT_MODEL = 'Xenova/all-MiniLM-L6-v2';
@@ -21,19 +22,28 @@ const loading = { text: null, clip: null };
 
 // Swappable loader: tests replace it so the suite never downloads a model.
 // Each loader returns the object used by the embed functions below.
+// Null means "do not pass dtype": the library then uses its own default.
+// Passing no option keeps fp32 behaviour byte-for-byte when MODEL_DTYPE is unset.
+function modelOptions() {
+  return env.MODEL_DTYPE ? { dtype: env.MODEL_DTYPE } : undefined;
+}
+
 export const modelLoader = {
   async text() {
-    return pipeline('feature-extraction', TEXT_MODEL);
+    return pipeline('feature-extraction', TEXT_MODEL, modelOptions());
   },
 
   async clip() {
     // Two encoder heads, two ONNX graphs. The combined CLIPModel forward
     // demands text and pixels together, which would waste work for both modes.
+    // Tokenizer and processor have no weights; only the two model loaders
+    // take dtype (text_model_quantized.onnx / vision_model_quantized.onnx).
+    const options = modelOptions();
     const [tokenizer, processor, textModel, visionModel] = await Promise.all([
       AutoTokenizer.from_pretrained(CLIP_MODEL),
       AutoProcessor.from_pretrained(CLIP_MODEL),
-      CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL),
-      CLIPVisionModelWithProjection.from_pretrained(CLIP_MODEL),
+      CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL, options),
+      CLIPVisionModelWithProjection.from_pretrained(CLIP_MODEL, options),
     ]);
     return { tokenizer, processor, textModel, visionModel };
   },

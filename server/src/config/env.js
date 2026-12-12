@@ -29,6 +29,13 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    // ONNX weight precision for both models. Unset = library default (fp32 on CPU
+    // in Transformers.js v4). 'q8' loads the *_quantized.onnx files (about 4x
+    // smaller download). See docs/model-benchmarks.md for the measured trade-off.
+    MODEL_DTYPE: z
+      .enum(['fp32', 'fp16', 'q8', 'q4'])
+      .optional()
+      .transform((value) => value ?? null),
   })
   // Production needs a longer secret than development or tests.
   .superRefine((data, ctx) => {

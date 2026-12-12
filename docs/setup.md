@@ -5,7 +5,7 @@ Prerequisites:
 - **Node.js 20+** and npm.
 - **MongoDB:** a local MongoDB 7, an Atlas connection string, or none — `npm run dev:memory --workspace server` starts an ephemeral MongoDB via `mongodb-memory-server` (data is discarded on exit).
 
-First-run model download: the embedding models download from Hugging Face on first use and are cached in `node_modules/@huggingface/transformers/.cache`. Measured cache on this machine: MiniLM 97 MB (model file 86 MB) and CLIP 595 MB in total (text graph 242 MB + vision graph 335 MB). Download time depends on your connection; the first download on this machine took minutes, not seconds. `/api/health` shows `models: {text, clip}` progress (`not_loaded → loading → ready`). Set `WARM_MODELS_ON_BOOT=true` to pay this cost at boot instead of on the first upload or search.
+First-run model download: the embedding models download from Hugging Face on first use and are cached in `node_modules/@huggingface/transformers/.cache`. Measured on disk here (December 2026, fresh caches): fp32 = 699.1 MB total (MiniLM model 90.4 MB, CLIP text graph 254.1 MB, CLIP vision graph 351.7 MB, rest tokenizer/config files); q8 (`MODEL_DTYPE=q8`) = 179.5 MB total. Cold load including download measured 34 s (MiniLM) + 134 s (CLIP) for fp32 vs 10 s + 35 s for q8; your connection decides the real wait. `/api/health` shows `models: {text, clip}` progress (`not_loaded → loading → ready`). Set `WARM_MODELS_ON_BOOT=true` to pay this cost at boot instead of on the first upload or search. Full measured table and quality comparison: [docs/model-benchmarks.md](model-benchmarks.md).
 
 Install and configure:
 
@@ -28,6 +28,7 @@ cp client/.env.example client/.env
 | `UPLOAD_DIR` | no | Default `./uploads` |
 | `MAX_FILE_MB` | no | Default `10` |
 | `WARM_MODELS_ON_BOOT` | no | `true`/`false`, default `false` |
+| `MODEL_DTYPE` | no | Unset = library default (fp32). `q8` = quantized lite download (180 MB measured, top-1 quality unchanged on seeded queries). `fp32`/`fp16`/`q4` also accepted. Switching dtype on a live vault needs asset reprocessing |
 
 `client/.env` needs `VITE_API_URL` (API base URL, e.g. `http://localhost:5000/api`). If `MAX_FILE_MB` changes on the server, update the matching client cap in `client/src/utils/uploadRules.js` too; the server always enforces its own value.
 
