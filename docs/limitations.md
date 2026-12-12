@@ -6,7 +6,7 @@ From `AGENTS.md` section 13, updated with what this build found:
 - **Local disk storage** — files live under `server/uploads/<orgId>/…`; upgrade path: S3-compatible object storage.
 - **In-process queue** — `p-queue` concurrency 1 inside the API process; unfinished assets are re-queued on boot, but two API instances would not share the queue. Retries use a fixed 1 s delay, not exponential backoff.
 - **No OCR** — text inside images or scanned PDFs is not searchable; CLIP matches visual concepts only. A PDF with no text layer fails with 422 instead of being marked ready.
-- **First use is slow** — models download on first upload/search (MiniLM 97 MB, CLIP 1.4 GB); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
+- **First use is slow** — models download on first upload/search (MiniLM cache 97 MB, CLIP cache 595 MB); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
 - **JWT in `localStorage`** (XSS tradeoff); no refresh tokens or logout denylist. `authenticate` reloads the user per request, so deletion and role changes take effect immediately.
 - **Similarity thresholds are heuristic** — `MIN_TEXT_SCORE 0.25` / `MIN_CLIP_SCORE 0.18` were tuned on the demo data; a nonsense query can still return simple demo images because CLIP scores stay above the threshold. A real corpus needs its own calibration.
 - **Rate limiter is per-process memory** — limits reset on restart and are not shared across instances; skipped when `NODE_ENV=test`. The global 300/15 min can be hit by long thumbnail-heavy sessions (tiles then show a placeholder).

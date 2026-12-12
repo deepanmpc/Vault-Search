@@ -476,7 +476,7 @@ Contents:
 | Extraction cap | 200,000 characters |
 | Thumbnail | 320 px inside, webp |
 | Model cache | `node_modules/@huggingface/transformers/.cache` |
-| Download size | MiniLM 97 MB, CLIP 1.4 GB (fp32 text + vision) |
+| Download size (Step 4 note) | MiniLM 97 MB; CLIP recorded as 1.4 GB at the time. Measured cache today: CLIP 595 MB (text 242 MB + vision 335 MB) — see CODE0_LOG.md Step 12 entry |
 | Download time (this machine) | MiniLM ~89 s, CLIP ~5 min |
 | Smoke: cat vs kitten vs revenue | 0.737 vs 0.042 / 0.081 |
 | Smoke: "a tiny blue square" | blue image 0.297, tiny image 0.252 |

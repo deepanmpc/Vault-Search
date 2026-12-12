@@ -45,7 +45,7 @@ node server/scripts/seed-demo.js --queries
 ```
 
 On first use the models download once: MiniLM 97 MB and
-CLIP 1.4 GB. The app still opens, and `/api/health` shows
+CLIP 595 MB. The app still opens, and `/api/health` shows
 the model state (`not_loaded → loading → ready`). Upload
 and search wait for the download to finish. See
 [docs/setup.md](docs/setup.md) for the full setup, the
@@ -213,16 +213,16 @@ Demo GIF/video: TODO — record a short walkthrough (upload → search by meanin
 
 ## AI development experience
 
-This project was built with an AI coding assistant (Code0 / Freebuff) across 12 steps in `AGENTS.md` section 14. The full, honest log — what was asked, what the tool produced, what the author verified by running code and tests, and every real bug found in generated output — is in [`CODE0_LOG.md`](CODE0_LOG.md). The rule used throughout: never keep generated code that cannot be explained line by line; read the installed library's own docs/types when an API differs from memory; run the tests and the live app before claiming anything works.
+This project was built with one AI coding assistant, Code0, across 12 steps in `AGENTS.md` section 14. Commit footers for Steps 1-10 say "Generated with Codebuff"; Code0 is the tool name used in this README and in `CODE0_LOG.md`. The full, honest log — what was asked, what the tool produced, what the author verified by running code and tests, and every real bug found in generated output — is in [`CODE0_LOG.md`](CODE0_LOG.md). The rule used throughout: never keep generated code that cannot be explained line by line; read the installed library's own docs/types when an API differs from memory; run the tests and the live app before claiming anything works.
 
 ### Code0 tasks
 
 Five concrete tasks (full detail in `CODE0_LOG.md`):
 
-1. **Step 4 — embedding service against the real library.** Task: wire `@huggingface/transformers`, pdf-parse v2 and sharp. How it helped: produced `extractionService`, `chunkingService`, `embeddingService`, `similarity`, `imageService` and offline unit tests in one pass. Verified independently: read the installed package types (pdf-parse v2 is a `PDFParse` class, not the v1 function; the combined CLIP model refuses text-only input, so text and vision encoders load separately), ran the real-model smoke script (384-d/512-d vectors, sane similarities). Outcome: lazy, once-only model loading with real status on `/api/health`.
-2. **Step 6 — hybrid search + RRF.** Task: three ranked lists with rank fusion, filters, find-similar, demo seed. How it helped: first draft of `searchService` plus fusion/search tests. Verified independently: the seed run exposed a real ranking bug — RRF added a point per chunk, so long documents outranked better single matches; fixed with a per-list seen set and a unit test, then checked five real-model queries end to end.
-3. **Step 10 — server test completeness.** Task: audit coverage against the spec, add v8 coverage gates, make the suite deterministic. How it helped: new table-driven suites (`access`, `isolation`, `errors`, `upload`) and helpers. Verified independently: three identical full runs (249 tests), plus reading each failure — two were test bugs (empty PATCH body answering 400 before the 404 check; `instanceof` across two `AppError` copies after `vi.resetModules()`), no production bug.
-4. **Step 11 — client tests and hardening.** Task: 37 client tests plus a security/UX pass. How it helped: drafted the suites and the audit. Verified independently: fresh `npm ci` run; live cross-tenant calls (org B → 404 for asset, file, thumbnail); 2,000-chunk latency measurement (~30–40 ms). Bugs found in the generated work itself and fixed: an env edit that dropped `NODE_ENV` broke the test rate-limit skip; two suites reached a real model download and timed out offline — both now swap `searchDeps` for the fake.
+1. **Step 4 — embedding service against the real library.** Task: wire `@huggingface/transformers`, pdf-parse v2 and sharp. How it helped: produced `extractionService`, `chunkingService`, `embeddingService`, `similarity`, `imageService` and offline unit tests in one pass. Verified independently: read the installed package types (pdf-parse v2 is a `PDFParse` class, not the v1 function; the combined CLIP model refuses text-only input, so text and vision encoders load separately), ran the real-model smoke script (384-d/512-d vectors, sane similarities). Outcome: lazy, once-only model loading with real status on `/api/health`. Commit: `aa83b85`. What I changed from the first draft: the combined CLIP model refused text-only input, so I loaded the text and vision encoders separately; I also set pdf-parse `pageJoiner: ''`, because v2 adds a "-- 1 of 1 --" marker that made a blank PDF look non-empty.
+2. **Step 6 — hybrid search + RRF.** Task: three ranked lists with rank fusion, filters, find-similar, demo seed. How it helped: first draft of `searchService` plus fusion/search tests. Verified independently: the seed run exposed a real ranking bug — RRF added a point per chunk, so long documents outranked better single matches; fixed with a per-list seen set and a unit test, then checked five real-model queries end to end (Step 6, recorded in `CODE0_LOG.md`). Commit: `47700c2`. What I changed from the first draft: RRF added one point per matching chunk, so long documents won on count, not quality; I added a per-asset seen set per list (one rank per file per list) and a unit test that proves it.
+3. **Step 10 — server test completeness.** Task: audit coverage against the spec, add v8 coverage gates, make the suite deterministic. How it helped: new table-driven suites (`access`, `isolation`, `errors`, `upload`) and helpers. Verified independently: full runs (249 tests; the Step 10 log records three identical runs), plus reading each failure — two were test bugs (empty PATCH body answering 400 before the 404 check; `instanceof` across two `AppError` copies after `vi.resetModules()`), no production bug. Commit: `cdc0557`. Coverage: 93.42% lines was measured at Step 10 under vitest 3; the current figure is 92.29% under vitest 4. What I rejected from the first draft: two new tests failed for test reasons, not product reasons; I fixed the tests and changed no production code.
+4. **Step 11 — client tests and hardening.** Task: 37 client tests plus a security/UX pass. How it helped: drafted the suites and the audit. Verified independently: fresh `npm ci` run; live cross-tenant calls (org B → 404 for asset, file, thumbnail); 2,000-chunk latency measurement (~30–40 ms; Step 11 `tookMs` 40/33/30, recorded in `CODE0_LOG.md` and `docs/design-qa.md`). Commit: `75c4836`. What I changed from the first draft: my new env rule dropped `NODE_ENV`, which silently broke the test rate-limit skip; I restored it and pinned a 32-char test secret. Two suites also reached a real model download and timed out offline; they now inject the fake embedder like the search suite.
 5. **Step 12 — documentation (this README).** Task:
    restructure docs into the required order with flows, ER
    summary and honest limitations. How it helped: draft
@@ -231,7 +231,7 @@ Five concrete tasks (full detail in `CODE0_LOG.md`):
    re-measured (coverage 92.29% lines after fixing the
    `@vitest/coverage-v8` hoisting so `npm run coverage`
    resolves from the root vitest; seed counts 22 docs +
-   2 notes + 10 images; model sizes from the local cache).
+   2 notes + 10 images; model cache sizes measured on disk: MiniLM 97 MB, CLIP 595 MB). Coverage history: 93.42% was the Step 10 figure under vitest 3; 92.29% is current. Commit: `6c6535b`.
    Anything the author must still do is marked `TODO`
    (screenshots, demo link, publishing).
 
@@ -247,7 +247,7 @@ Top six only. Full list: [docs/limitations.md](docs/limitations.md).
 - **No OCR** — text inside images or scanned PDFs is not
   searchable; CLIP matches visual concepts only. A PDF with
   no text layer fails with 422.
-- **First use is slow** — models download on first upload or search (MiniLM 97 MB, CLIP 1.4 GB); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
+- **First use is slow** — models download on first upload or search (MiniLM cache 97 MB, CLIP cache 595 MB); set `WARM_MODELS_ON_BOOT=true` to pay at boot.
 - **JWT in `localStorage`** (XSS tradeoff); no refresh tokens or logout denylist. `authenticate` reloads the user per request, so deletion and role changes take effect immediately.
 
 ## License

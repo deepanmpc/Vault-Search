@@ -5,7 +5,7 @@ Prerequisites:
 - **Node.js 20+** and npm.
 - **MongoDB:** a local MongoDB 7, an Atlas connection string, or none — `npm run dev:memory --workspace server` starts an ephemeral MongoDB via `mongodb-memory-server` (data is discarded on exit).
 
-First-run model download: the embedding models download from Hugging Face on first use and are cached in `node_modules/@huggingface/transformers/.cache`. Measured on this machine: MiniLM 97 MB (about 90 s) and CLIP 1.4 GB for the fp32 text and vision graphs (about 5 min) on a home connection. `/api/health` shows `models: {text, clip}` progress (`not_loaded → loading → ready`). Set `WARM_MODELS_ON_BOOT=true` to pay this cost at boot instead of on the first upload or search.
+First-run model download: the embedding models download from Hugging Face on first use and are cached in `node_modules/@huggingface/transformers/.cache`. Measured cache on this machine: MiniLM 97 MB (model file 86 MB) and CLIP 595 MB in total (text graph 242 MB + vision graph 335 MB). Download time depends on your connection; the first download on this machine took minutes, not seconds. `/api/health` shows `models: {text, clip}` progress (`not_loaded → loading → ready`). Set `WARM_MODELS_ON_BOOT=true` to pay this cost at boot instead of on the first upload or search.
 
 Install and configure:
 
