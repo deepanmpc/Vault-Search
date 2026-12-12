@@ -43,6 +43,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // An aborted request is expected while typing; it is not a failure to show.
+    if (axios.isCancel(error)) return Promise.reject(error);
+
     const body = error.response?.data?.error;
 
     const normalized = new ApiError({

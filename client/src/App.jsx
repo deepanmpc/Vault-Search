@@ -25,6 +25,8 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>
                 <Route index element={<Search />} />
+                {/* /search keeps find-similar links shareable, not tied to the index route. */}
+                <Route path="search" element={<Search />} />
                 <Route path="library" element={<Library />} />
                 <Route path="assets/:id" element={<AssetDetail />} />
                 <Route element={<AdminRoute />}>

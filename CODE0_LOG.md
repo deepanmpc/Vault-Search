@@ -245,3 +245,35 @@ the blob loaded, so the viewer now has an "Open the PDF in a new tab" link. `1 c
 
 **Outcome:** the library is a working vault: upload, note, filter, watch, edit and delete, with
 protected media and honest loading, empty and error states. Search UI is the last client step.
+
+## Step 9 — Search UI
+
+**Asked:** a search API module with `AbortController`, URL-held search state with a 350 ms debounce,
+and a Search page with an autofocus box (`/` shortcut, Esc clears), type chips, a tag filter,
+text result cards with highlighted snippets and matched-by badges, an image grid, result count and
+`tookMs`, all states, the find-similar banner, a zero-asset CTA and keyboard/responsive polish.
+
+**Produced:** `src/api/search.js`, `utils/format.js` (`formatRelative`), `components/Highlight.jsx`,
+`SearchResultCard.jsx`, `ImageResultGrid.jsx`, a rewritten `pages/Search.jsx`, the `/search` route,
+and a cancel pass-through in `api/client.js`.
+
+**Verified by me:** `npm run lint` green, `npm run build --workspace client` green (300.0 kB JS,
+96.7 kB gzip). Live run: in-memory Mongo on 27018, API on 5050, Vite on 5173, seeded with 34
+assets. Typed and clicked through the page: URL after debounce, refresh restoring 14 results in
+59 ms, image query putting `red circle logo` first, find-similar on an image (9 results) and on a
+document (4 related documents), type and tag chips, Esc and the `/` shortcut, a no-match query, the
+empty-vault CTA for a fresh org, a result opening `/assets/:id`, and a 360 px view. I also called
+`search()` twice in one tick from the page: the first rejected with `ERR_CANCELED` and the second
+resolved.
+
+**Bugs found:** `/search` was not a route, so every find-similar link reached Not Found; the route
+now exists next to the index. Opening a similar link with text in the box let the pending debounce
+write `?q=` back and wipe the similar search; the pusher now runs only on a settled value. A
+nonsense query returns abstract images because `MIN_CLIP_SCORE` is low for the demo shapes, which is
+a step 6 threshold and is documented, not changed here. My own run hit the global 300 request /
+15 min limit on thumbnails; tiles fall back to a glyph. Keyboard shortcuts could not be sent by the
+automated browser (it had no window focus), so `/` and Esc were checked with synthetic keydown
+events on the real handlers.
+
+**Outcome:** the client is feature complete through search: shareable URL state, no stale answers,
+order-preserving mixed results, protected thumbnails and find-similar with an honest scope.

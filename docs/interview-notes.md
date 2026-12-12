@@ -803,6 +803,114 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 9 — Search UI
+
+### Strong points (say these)
+
+1. **The URL is the only search state.** `?q=&type=&tags=&similar=` holds the query, the type chip,
+   the tag and find-similar. Opening a copied link or pressing refresh rebuilds the same page; back
+   and forward move through queries. The input follows the URL, not the other way round.
+
+2. **Debounce and abort are two different jobs.** A 350 ms debounce stops a request per keystroke.
+   `AbortController` stops the answer that is already in flight: each call to `search()` or
+   `similar()` aborts the previous one of its kind, and the page ignores any late resolution with a
+   request-id ref. The API wrapper re-throws a cancel untouched, so a cancel never becomes a toast.
+
+3. **A settled-value guard protects the URL from a stale debounce.** The debounced value is only
+   pushed when it equals what is in the box. Without that, opening `?similar=<id>` with text still
+   in the box let the pending debounce write `?q=...` back and wipe the similar search. That was a
+   real bug I found live and fixed.
+
+4. **Ranking order is kept, images are grouped only where they run together.** Result blocks are
+   built in order: consecutive images form one grid, every other result is its own card. So a mixed
+   answer reads `card, grid, card, grid` exactly as the server ranked it, and a type filter produces
+   one grid because every result is an image.
+
+5. **Highlighting is safe by construction.** The snippet is split on an escaped word pattern and
+   matches are wrapped in `<mark>`. There is no HTML string and no `dangerouslySetInnerHTML`, so a
+   document title cannot inject markup.
+
+6. **Find-similar is honest about its scope.** The banner names the seed asset, fetched in parallel
+   with the results, and a deleted seed shows a message instead of an empty page. Type and tag chips
+   are hidden in this mode because the endpoint accepts only a limit.
+
+7. **Badges explain the ranking.** `matchedBy` values become words: Meaning, Image match, Keyword.
+   A card says why it is there instead of showing a score nobody can read. Dates are relative.
+
+8. **Every state is designed.** Suggestions before the first search, skeletons while loading, a
+   result count with `tookMs`, a no-match panel, an error panel with retry, and a `Go to the
+   library` CTA when `/stats` says the vault is empty.
+
+9. **Keyboard and small screens.** The box focuses on load, `/` focuses it from anywhere except a
+   text field, Esc clears, chips are `aria-pressed`, and the layout holds at 360 px with two image
+   columns.
+
+10. **Pending assets are simply absent.** Search only hydrates `status: ready` rows, so a search
+    during ingestion returns what is ready. The page does not poll; the next search sees the new
+    asset.
+
+### Real bugs found and fixed
+
+- **`/search` was a 404.** Only the index route rendered the page, so every Find-similar link from
+  the library and the detail page landed on Not Found. Added `/search` next to `/`.
+- **A stale debounce overwrote a find-similar link.** Opening `?similar=<id>` with text still in the
+  box pushed `?q=<old text>` a moment later and wiped the similar search. The pusher now runs only
+  on a settled debounced value and compares that value with the box.
+- **A nonsense query returned ten images.** `MIN_CLIP_SCORE` 0.18 is low for the demo's simple
+  shapes; `zzqqxx` matched abstract images with cosine just above it. This is a ranking threshold
+  from step 6, not a UI bug, so it is documented rather than changed here.
+- **The 300 requests / 15 min limit can empty a thumbnail grid.** My automated run hit `429` on
+  thumbnails after many searches. Tiles fall back to a glyph, but they do not retry. The limiter is
+  the project's step 1 setting; the fallback is now a known edge.
+
+### Live checks (in-memory Mongo on 27018, API on 5050, Vite on 5173)
+
+| Check | Result |
+| --- | --- |
+| Example chip / typing | URL became `?q=invoice+payment+terms` after the debounce, 14 results |
+| Refresh and back | same 14 results and the same text in the box, `14 results in 59 ms` |
+| Image query | `red circular logo` put `red circle logo` first, 11 results, 49 ms |
+| Find similar on an image | `/search?similar=<id>`, banner "Similar to: red circle logo", 9 image results, 29 ms |
+| Find similar on a document | `/search?similar=<id>`, 4 related documents, 10 ms; the box cleared itself |
+| Type chip | Documents → 4 results, all `Document`; Images → 1 grid with 10 tiles |
+| Tag filter | `finance` → 3 results, every card tagged `finance` |
+| Esc | cleared `q` and `tags`, the suggestion list came back, nothing bounced back after 500 ms |
+| `/` shortcut | focused `#search-input` from the body |
+| Empty result | `zzqqxx` + Documents → "No matches" panel with Clear filters |
+| Empty vault | a new org saw "Your vault is empty" and no suggestions, only the library CTA |
+| Result click | `/assets/<id>` opened the detail page |
+| Abort | two `search()` calls in one tick → first rejected `ERR_CANCELED`, second resolved 14 |
+| 360 px view | no horizontal overflow, chips wrap, two image columns |
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Production client build | 300.0 kB JS (96.7 kB gzip), 29.2 kB CSS |
+| Warm search | 8–59 ms over 34 ready assets |
+| Similar | 10–29 ms |
+| Debounce | 350 ms, same as the library tag filter |
+| First search after boot | about 1 s, because the CLIP text model loads |
+
+### Likely interview questions and short answers
+
+- **Why the URL instead of component state?** Shareable and survivable: refresh, back and a pasted
+  link all rebuild the same answer, and there is one source of truth to debug.
+- **Why both debounce and abort?** They solve different races. The debounce removes requests the
+  user did not mean; the abort removes answers that are already on the wire when they do mean a new
+  one.
+- **How do you stop a stale answer from winning?** Each request takes the next id from a ref; only
+  the newest id may write state, and a cancel is ignored before that check.
+- **Why not group all results by type?** The fused ranking is the product. Grouping would hide that
+  an image beat a document for "red circular logo". Only the explicit type filter groups.
+- **Why hide the type chips in similar mode?** The endpoint takes a limit and nothing else. A chip
+  that silently does nothing is worse than no chip.
+- **How is highlighting safe?** Split with an escaped regex and wrap in `<mark>`; no innerHTML.
+- **Why is the seed title fetched separately?** The similar endpoint returns results only. The title
+  comes from `/assets/:id` in parallel, and a missing asset does not block the results.
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.

@@ -97,13 +97,21 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 - Library polling checks the current page every 2 s while an asset is pending or processing, then
   every 5 s after a minute. It stops when nothing on the page is active, so a job on another page
   or filter is not watched until that page is opened.
+- Search state lives only in the URL (`?q=&type=&tags=&similar=`). Find-similar mode hides the type
+  and tag filters because the endpoint accepts a limit only.
+- A nonsense query can still return images: the CLIP score for the demo's simple shapes stays above
+  `MIN_CLIP_SCORE`, so ranking looks wrong for text that has no meaning. A real corpus needs its own
+  threshold.
+- The global limiter allows 300 requests per 15 min per IP, and every image tile fetches its
+  thumbnail. A long run of searches can hit `429`; tiles then show a placeholder glyph and do not
+  retry.
 
 ## Status
 
-Step 8 of 12: asset management UI. The client signs in, restores the session, shows a responsive
-app shell, lets admins manage team members, and now uploads files, writes notes, watches
-processing, filters the library, edits metadata and deletes assets. Search is the last placeholder
-(step 9).
+Step 9 of 12: search experience. The client signs in, restores the session, shows a responsive app
+shell, lets admins manage team members, uploads files, writes notes, watches processing, filters
+the library, edits metadata and deletes assets, and now searches documents, notes and images by
+meaning with type and tag filters and find-similar.
 
 The API is complete through hybrid search. Uploads answer `202` with `status: pending`; a worker
 extracts text, chunks it, embeds it and marks the asset `ready` (or `failed` after three attempts).
@@ -142,7 +150,7 @@ Take these at 1280×900 with the demo seed loaded, then save them under `docs/sc
 1. `login.png` — `/login` as a signed-out user, showing the split layout and the sign-in card.
 2. `register.png` — `/register` with the organisation, name, email and password fields.
 3. `team.png` — `/team` as an admin, with the member table and the add-member form.
-4. `search-home.png` — `/` after sign-in, showing the navigation and the step 9 placeholder.
+4. `search-home.png` — `/` after sign-in, showing the search box and the example queries.
 5. `member-blocked.png` — optional: a member who opens `/team` lands back on `/`.
 6. `library-grid.png` — `/library` with stats, the dropzone and a grid of ready assets.
 7. `library-list.png` — the same page in list view with a type filter and a tag filter applied.
@@ -152,3 +160,10 @@ Take these at 1280×900 with the demo seed loaded, then save them under `docs/sc
 10. `asset-detail-image.png` — `/assets/:id` for an image: preview, edit form and status panel.
 11. `asset-detail-pdf.png` — a PDF asset with the inline viewer and the "open in a new tab" link.
 12. `asset-failed.png` — a failed asset with its error message and the Reprocess button.
+13. `search-results.png` — `/?q=invoice payment terms`: count and `tookMs`, highlighted snippets,
+    type icons and the Meaning/Keyword badges.
+14. `search-images.png` — `/?q=red circular logo&type=image` with the Images chip active and the
+    authenticated thumbnail grid.
+15. `search-similar.png` — `/search?similar=<id>` for an image, showing the "Similar to:" banner and
+    its Clear button.
+16. `search-empty.png` — a query with no matches, showing the "No matches" panel.
