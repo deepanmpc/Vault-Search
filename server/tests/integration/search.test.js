@@ -262,3 +262,102 @@ describe('GET /api/search/similar/:assetId', () => {
     expect(notReady.body.error.code).toBe('CONFLICT');
   });
 });
+
+describe('GET /api/search boundaries', () => {
+  it('accepts a 1-character and a 300-character query', async () => {
+    const admin = await setupAdmin();
+
+    const shortest = await searchAs(admin.token, '?q=a');
+    const longest = await searchAs(admin.token, `?q=${'x'.repeat(300)}`);
+
+    expect(shortest.status).toBe(200);
+    expect(longest.status).toBe(200);
+  });
+
+  it('rejects an empty, blank or 301-character query', async () => {
+    const admin = await setupAdmin();
+
+    const empty = await searchAs(admin.token, '?q=');
+    const blank = await searchAs(admin.token, '?q=%20%20');
+    const tooLong = await searchAs(admin.token, `?q=${'x'.repeat(301)}`);
+
+    for (const response of [empty, blank, tooLong]) {
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
+  it('rejects limit 0 and a non-numeric limit, and accepts the maximum', async () => {
+    const admin = await setupAdmin();
+
+    const zero = await searchAs(admin.token, '?q=x&limit=0');
+    const notANumber = await searchAs(admin.token, '?q=x&limit=abc');
+    const maximum = await searchAs(admin.token, '?q=x&limit=50');
+
+    expect(zero.status).toBe(400);
+    expect(notANumber.status).toBe(400);
+    expect(maximum.status).toBe(200);
+  });
+
+  it('rejects more than ten tags', async () => {
+    const admin = await setupAdmin();
+    const tags = Array.from({ length: 11 }, (_, index) => `t${index}`).join(',');
+
+    const response = await searchAs(admin.token, `?q=x&tags=${tags}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('applies the type and tag filters together', async () => {
+    const admin = await setupAdmin();
+    const financeDoc = await createAsset(admin, { title: 'Finance doc', tags: ['finance'] });
+    const financeNote = await createAsset(admin, {
+      title: 'Finance note',
+      type: 'note',
+      tags: ['finance'],
+    });
+    const hrDoc = await createAsset(admin, { title: 'Hiring doc', tags: ['hr'] });
+
+    for (const asset of [financeDoc, financeNote, hrDoc]) {
+      await addEmbedding(asset, { text: 'policy body', vector: [1, 0, 0] });
+    }
+
+    const response = await searchAs(admin.token, '?q=policy&tags=finance&type=document');
+
+    expect(response.body.results.map((item) => item.assetId)).toEqual([
+      financeDoc._id.toString(),
+    ]);
+  });
+});
+
+describe('GET /api/search/similar/:assetId edge cases', () => {
+  it('rejects a malformed id and a limit of zero', async () => {
+    const admin = await setupAdmin();
+    const asset = await createAsset(admin, { title: 'Any' });
+    await addEmbedding(asset, { text: 'body', vector: [1, 0, 0] });
+
+    const badId = await request(app)
+      .get('/api/search/similar/not-an-id')
+      .set('Authorization', `Bearer ${admin.token}`);
+    const badLimit = await request(app)
+      .get(`/api/search/similar/${asset._id}?limit=0`)
+      .set('Authorization', `Bearer ${admin.token}`);
+
+    expect(badId.status).toBe(400);
+    expect(badLimit.status).toBe(400);
+    expect(badLimit.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns an empty list for a ready asset with no vectors', async () => {
+    const admin = await setupAdmin();
+    const empty = await createAsset(admin, { title: 'Ready but empty' });
+
+    const response = await request(app)
+      .get(`/api/search/similar/${empty._id}`)
+      .set('Authorization', `Bearer ${admin.token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.results).toEqual([]);
+  });
+});

@@ -2,6 +2,7 @@
 // Embedding is replaced with a deterministic fake, so no model is downloaded.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
@@ -173,6 +174,36 @@ describe('failures and retries', () => {
     expect(await Embedding.countDocuments({ assetId: asset._id })).toBe(0);
   });
 
+  it('fails a zero-byte text file with the extraction message', async () => {
+    const admin = await setupAdmin();
+    const emptyPath = path.join(os.tmpdir(), `vaultsearch-empty-${Date.now()}.txt`);
+    await fsp.writeFile(emptyPath, '');
+
+    try {
+      const upload = await uploadAs(admin.token, 'empty.txt', emptyPath, 'text/plain');
+      const asset = await waitForStatus(upload.body.asset.id, 'failed', { timeoutMs: 10000 });
+
+      expect(asset.attempts).toBe(3);
+      expect(asset.errorMessage).toBe('No extractable text');
+      expect(await Embedding.countDocuments({ assetId: asset._id })).toBe(0);
+    } finally {
+      await fsp.rm(emptyPath, { force: true });
+    }
+  });
+
+  it('never puts an internal error message in errorMessage', async () => {
+    const admin = await setupAdmin();
+    ingestionDeps.extractText = async () => {
+      throw new Error('cannot read /var/db/password-file');
+    };
+
+    const upload = await uploadAs(admin.token, 'sample.txt', fixture('sample.txt'), 'text/plain');
+    const asset = await waitForStatus(upload.body.asset.id, 'failed', { timeoutMs: 10000 });
+
+    expect(asset.errorMessage).toBe('Ingestion failed');
+    expect(asset.errorMessage).not.toContain('password');
+  });
+
   it('reprocesses a failed asset back to ready', async () => {
     const admin = await setupAdmin();
     ingestionDeps.extractText = async () => {
@@ -238,6 +269,21 @@ describe('queue recovery and de-duplication', () => {
 
     const requeued = await requeueUnfinished();
     expect(requeued).toBe(1);
+
+    const ready = await waitForStatus(asset._id, 'ready');
+    expect(ready.chunkCount).toBeGreaterThan(0);
+  });
+
+  it('requeues an asset that was left processing', async () => {
+    const admin = await setupAdmin();
+    const asset = await createAssetDirect(admin, {
+      type: 'note',
+      title: 'Stuck note',
+      noteContent: 'The worker died mid-job.',
+      status: 'processing',
+    });
+
+    expect(await requeueUnfinished()).toBe(1);
 
     const ready = await waitForStatus(asset._id, 'ready');
     expect(ready.chunkCount).toBeGreaterThan(0);

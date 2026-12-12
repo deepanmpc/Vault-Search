@@ -277,3 +277,32 @@ events on the real handlers.
 
 **Outcome:** the client is feature complete through search: shareable URL state, no stale answers,
 order-preserving mixed results, protected thumbnails and find-similar with an honest scope.
+
+## Step 10 — Server test completeness
+
+**Asked:** audit the server suite against AGENTS.md section 11 and the step checklist (auth token
+abuse, table-driven RBAC and tenant isolation, upload matrix, ingestion lifecycle, search ranking
+and `q` bounds, error shape, health with db down), add v8 coverage with thresholds, fix any bug
+found test-first, and make the suite deterministic and order-independent.
+
+**Produced:** `tests/helpers/auth.js` gains `createOrgAndLogin()` and `authedRequest()`; new suites
+`access`, `isolation`, `errors`, `health-down`, `upload`, `unit/errorHandler`, `unit/storageService`
+and `unit/validators`; additions to `search` (q/limit/tag bounds, combined filters, similar edge
+cases) and `ingestion` (zero-byte file, safe error message, stuck-processing recovery). Coverage is
+`@vitest/coverage-v8` with `npm run coverage`; thresholds are 80% lines for `src/services` and
+`src/middleware`, 75% overall, with `src/server.js` and `scripts/**` excluded as entry points.
+
+**Verified by me:** `npm run lint` green, `npm run coverage --workspace server` green (249 tests,
+93.42% lines overall), and `npm test --workspace server` three times in a row — identical results
+each run (19 files, 249 tests, about 30 s). `GET /api/health` with mongoose disconnected answers
+`200 {status:'ok', db:'down'}`, which is the documented behaviour.
+
+**Bugs found:** none in production code. Two test bugs were found and fixed instead: the isolation
+PATCH sent an empty body, so validation answered 400 before the org check could answer 404; and the
+error-handler unit test compared `instanceof` across two copies of `AppError` after
+`vi.resetModules()`, so a mapped AppError read as a generic 500. One earlier malformed upload test
+body (two tests sharing one body) was restored by reading the file. Details and numbers are in the
+Step 10 section of `docs/interview-notes.md`.
+
+**Outcome:** the suite proves the security gates, tenant isolation, ingestion lifecycle and search
+boundaries deterministically, and fails below the coverage floor. No production behaviour changed.

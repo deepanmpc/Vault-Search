@@ -8,6 +8,18 @@ export default defineConfig({
     fileParallelism: false,
     hookTimeout: 60000,
     testTimeout: 20000,
-    coverage: { reporter: ['text', 'html'] },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html'],
+      // Scripts and server.js are entry points: they run once by hand, so the
+      // suite does not import them. Everything else is measured.
+      exclude: ['src/server.js', 'scripts/**', 'tests/**', 'coverage/**'],
+      thresholds: {
+        // The 80% rule from the step brief, applied where the business logic lives.
+        'src/services/**': { lines: 80 },
+        'src/middleware/**': { lines: 80 },
+        lines: 75,
+      },
+    },
   },
 });

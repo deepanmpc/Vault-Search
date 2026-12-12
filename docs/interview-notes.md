@@ -911,6 +911,104 @@ Rule: only write what is really in the repo. If a point is a plan for a later st
 
 ---
 
+## Step 10 — Server test completeness
+
+### Strong points (say these)
+
+1. **The route list is a test, not just documentation.** `access.test.js` holds one table of every
+   route behind `authenticate` and one table of every admin route. A new route that forgets a
+   guard fails here: 401 without a token, 403 for a member. Adding a protected route means adding
+   one table row.
+
+2. **Token attacks are tested like an attacker.** Expired token (signed with past `exp`), wrong
+   secret, tampered payload (role forged, original signature kept), no subject, empty `Bearer`,
+   wrong scheme, three fake segments. All 401. A control test proves a normal token still works, so
+   the failures are for the right reason.
+
+3. **Tenant isolation is table-driven too.** `isolation.test.js` lists read, file, thumbnail,
+   patch, delete, reprocess and similar for org B against org A's asset: all 404 `NOT_FOUND`.
+   Empty list, zeroed stats and empty search for org B; an `orgId` in the query or body is ignored
+   because the tenant id comes only from the token.
+
+4. **Upload validation is a matrix, with file cleanup proved.** Double extension `x.png.exe`,
+   MIME/extension mismatch, no extension, unknown type: 415 and no file on disk. A zero-byte file
+   is accepted at the HTTP layer and fails in ingestion with "No extractable text" — two layers, two
+   contracts, each tested where it belongs.
+
+5. **Ingestion states are proven end to end.** Success to `ready` with 384-d chunks, three attempts
+   then `failed` with a safe message (an internal error never reaches `errorMessage`), reprocess
+   back to `ready`, delete during processing leaves no embeddings, and boot recovery requeues both
+   `pending` and stuck `processing` assets. Duplicate enqueue is refused.
+
+6. **Deterministic by construction.** Fake embeddings are a hash of the text, so the same input
+   always gives the same vector. Tests poll with `waitForStatus`, never fixed sleeps. No network,
+   no model download, throwaway upload folders, collections cleared between tests. Three runs in a
+   row gave identical results: 19 files, 249 tests, about 30 s.
+
+7. **Every error has one shape.** `errors.test.js` walks 400/401/403/404/409/415 and asserts
+   `{ error: { code, message, details? } }` with no extra keys. `errorHandler.test.js` covers the
+   library mappings HTTP tests cannot reach, including production hiding the stack and the message
+   while non-production keeps the stack for debugging.
+
+8. **Health with the database down is documented behaviour.** `GET /api/health` answers
+   `200 {status:'ok', db:'down'}` without a connection. `status` describes the process, so a load
+   balancer keeps sending traffic while Mongo reconnects; `db` says the truth.
+
+9. **Coverage gates, not vanity numbers.** v8 thresholds: 80% lines in `src/services` and
+   `src/middleware`, 75% overall. Measured: 93.42% overall after excluding `server.js` and
+   `scripts/**`, which are entry points the suite never imports. `npm run coverage` fails the run
+   below a threshold.
+
+10. **Validators are unit-tested as pure functions.** Tag normalisation edges (missing stays
+    `undefined` so an empty PATCH still fails), password rules, ObjectId shape, and the exact
+    `q`/`limit`/`page` bounds — without HTTP or a database.
+
+### Real bugs found and fixed
+
+- **No production bug was found in this step.** The suite passed production code as written; the
+  only failures were in the new tests themselves.
+
+- **PATCH with an empty body cannot prove tenant isolation.** Validation runs before the
+  controller, so org B's empty PATCH returned 400, not 404. The test now sends a valid body and
+  asserts the real 404. The API order (validate, then org check) is correct; the test was wrong.
+
+- **`instanceof AppError` breaks after module reset.** The error-handler test rebuilt handlers
+  with `vi.resetModules()` after stubbing `NODE_ENV`, which gave the handler a fresh `AppError`
+  class; an error built from the stale class fell through to a generic 500. The test now builds
+  errors from the fresh class. In production there is one module graph, so this cannot happen.
+
+- **A malformed upload test body.** An earlier edit left two tests sharing one body; I restored
+  the two-files-in-one-field case and added the zero-byte case. Caught by reading the file, not by
+  a failing run.
+
+### Numbers to remember
+
+| Thing | Value |
+| --- | --- |
+| Server tests after step 10 | 249 in 19 files (was 97) |
+| Suite runtime | about 30 s, three identical runs |
+| Coverage | 93.42% lines overall (scripts and `server.js` excluded) |
+| Thresholds | 80% lines `src/services` + `src/middleware`; 75% overall |
+| Min `q` length | 1 (`?q=` and blanks are 400); max 300 |
+| Health, db down | 200 `{status:'ok', db:'down'}` |
+
+### Likely interview questions and short answers
+
+- **How do you know a new route is protected?** It joins the table in `access.test.js`, so the
+  401/403 cases run against it immediately. The table is the checklist.
+- **Why 404 and not 403 across tenants?** 403 confirms the id exists. 404 says nothing, so probing
+  ids learns nothing.
+- **Why poll with `waitForStatus` instead of sleeping?** A sleep is a guess: too short flakes, too
+  long wastes time. Polling waits for the state, with a timeout that fails loudly.
+- **Why fake embeddings instead of the real model?** The model is hundreds of MB and downloads from
+  the network. A hash-based fake tests my pipeline (chunking, storage, status) deterministically.
+- **Why exclude scripts from coverage?** `seed-demo.js` and `server.js` run once by hand; the suite
+  never imports them. Counting them would punish the score for code tests should not execute.
+- **What does the coverage gate protect?** It fails when someone adds untested service or
+  middleware code. It is a floor, not a target — the tables above are the real protection.
+
+---
+
 ## How to use this file
 
 - After each step: add a new `## Step N` section, then add new strong points and new bugs.

@@ -35,3 +35,18 @@ export async function registerOrg(overrides = {}) {
       ...overrides,
     });
 }
+
+// The common setup in one call: a new org plus its admin token and ids.
+export async function createOrgAndLogin(overrides = {}) {
+  const response = await registerOrg(overrides);
+  return {
+    token: response.body.token,
+    user: response.body.user,
+    orgId: response.body.organization.id,
+  };
+}
+
+// "As this user, do this" — keeps the auth header out of every assertion.
+export function authedRequest(token, method, url) {
+  return request(app)[method](url).set('Authorization', `Bearer ${token}`);
+}

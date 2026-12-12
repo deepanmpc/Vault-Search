@@ -55,10 +55,22 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 | `npm run dev --workspace server` | Start only the API |
 | `npm run dev:memory --workspace server` | Start the API with an ephemeral MongoDB |
 | `npm test` | Run all workspace tests |
+| `npm run coverage --workspace server` | Server tests with v8 coverage; fails below 80% lines in `src/services` and `src/middleware` (75% overall) |
 | `npm run lint` | Lint server and client |
 | `npm run format` | Format with Prettier |
 | `node server/scripts/smoke-embeddings.js` | Manual real-model check: embeds 3 sentences and 2 images, prints dims and similarity matrices |
 | `node server/scripts/seed-demo.js` | Seed a demo org with 22 documents, 2 notes and 10 images, then ingest them. Add `--queries` for 5 sample searches, `--bulk=55` for a ~1k-chunk timing check |
+
+## Testing (server)
+
+`npm test --workspace server` runs 249 deterministic tests (about 30 s): no network, no model
+downloads, embeddings replaced by fakes, an in-memory MongoDB per file, and isolated data per
+test. Tables cover every protected route (401 without a token), every admin route (403 for a
+member), tenant isolation for every asset and search endpoint, upload validation, ingestion
+states and recovery, search ranking and `q` bounds (0, 1, 300, 301), and the error shape.
+`GET /api/health` is public: with the database down it still answers `200 {status:'ok', db:'down'}`
+— the status field describes the process, not the database — so a load balancer keeps sending
+requests while Mongo reconnects.
 
 ## Known limitations
 
@@ -108,10 +120,11 @@ Requirements: Node.js 20+ and a running MongoDB (or use the connection string of
 
 ## Status
 
-Step 9 of 12: search experience. The client signs in, restores the session, shows a responsive app
+Step 10 of 12: tested server. The client signs in, restores the session, shows a responsive app
 shell, lets admins manage team members, uploads files, writes notes, watches processing, filters
 the library, edits metadata and deletes assets, and now searches documents, notes and images by
-meaning with type and tag filters and find-similar.
+meaning with type and tag filters and find-similar. The server suite (249 tests, coverage
+gates) proves the API, tenant isolation and ingestion; client tests are step 11.
 
 The API is complete through hybrid search. Uploads answer `202` with `status: pending`; a worker
 extracts text, chunks it, embeds it and marks the asset `ready` (or `failed` after three attempts).
