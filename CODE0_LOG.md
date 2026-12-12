@@ -288,7 +288,7 @@ order-preserving mixed results, protected thumbnails and find-similar with an ho
 
 ## Step 10 — Server test completeness
 
-**Commit:** `cdc0557ef2a94de3a5ec7bb7f88ad7705a3b7a05` (footer: Generated with Codebuff). Coverage note: 93.42% lines measured here under vitest 3; current figure is 92.29% under vitest 4 (see Step 12 entry).
+**Commit:** `cdc0557ef2a94de3a5ec7bb7f88ad7705a3b7a05` (footer: Generated with Codebuff). Coverage note: 93.42% lines measured here under vitest 3; current figure is 92.04% under vitest 4 (12 Dec 2026; see docs/measurements.md).
 
 **Asked:** audit the server suite against AGENTS.md section 11 and the step checklist (auth token
 abuse, table-driven RBAC and tenant isolation, upload matrix, ingestion lifecycle, search ranking
@@ -355,7 +355,7 @@ major upgrades (mongoose 9 for `mongodb`, react-router-dom 7, nodemon/minimatch 
 
 **Produced:** top-level README with architecture diagrams, data model and limitations; `docs/architecture.md`, `docs/design-qa.md` (merged from the two interview-notes files, renamed via a temporary name); `docs/setup.md`, `docs/api.md`, `docs/testing.md`, `docs/limitations.md` (long text moved out of the README); `scripts/check-links.mjs`; CI workflow `.github/workflows/ci.yml`; 10 screenshots under `docs/screenshots/`; and this log restored with the full per-step entries. Commits: `6c6535b` (Step 12 docs), `4a053ca` and `7522187` (screenshot embeds), `3a37b8d` (I1), `800010f` (I2).
 
-**Verified by me:** every number and credential was read from the repo or re-measured (`npm test`: 249 server + 37 client tests; `npm run coverage --workspace server`: 92.29% lines overall today; seed counts 22 documents + 2 notes + 10 images from `server/scripts/demo-data/` and `seed-demo.js`; model cache sizes measured on disk, see below). Coverage history: 93.42% lines was measured at Step 10 under vitest 3 (`cdc0557`); 92.29% is the current figure under vitest 4. The earlier "@vitest/coverage-v8 hoisting" fix moved the package to root devDependencies in `6c6535b` so `npm run coverage` resolves from the root vitest; coverage config and thresholds did not change.
+**Verified by me:** every number and credential was read from the repo or re-measured (`npm test`: 249 server + 37 client tests; `npm run coverage --workspace server`: 92.04% lines overall (12 Dec 2026); seed counts 22 documents + 2 notes + 10 images from `server/scripts/demo-data/` and `seed-demo.js`; model cache sizes measured on disk, see below). Coverage history: 93.42% lines was measured at Step 10 under vitest 3 (`cdc0557`); 92.04% is the current figure under vitest 4 (12 Dec 2026). The earlier "@vitest/coverage-v8 hoisting" fix moved the package to root devDependencies in `6c6535b` so `npm run coverage` resolves from the root vitest; coverage config and thresholds did not change.
 
 **Bugs found:** told the opposite way round in the first draft of these notes: the Step 12 commit replaced this 336-line log with a template plus one example, while the README still pointed readers to "the full log in CODE0_LOG.md". Fixed by restoring the per-step entries above and adding this entry. Model size: the cached CLIP graphs on disk measure 595 MB in total (text graph 242 MB + vision graph 335 MB; MiniLM cache 97 MB, model file 86 MB). Any larger first-download figure in older notes describes the download before caching or quantisation was settled, not the cache on disk today; the README now states the measured cache sizes.
 

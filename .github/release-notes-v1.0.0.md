@@ -19,7 +19,7 @@ keys and no external vector database are needed.
   updates itself.
 - **Tested.** 249 server tests and 37 client tests. Coverage
   gates fail the run below 80% lines in services and middleware
-  (92.29% lines overall today; 93.42% was the Step 10 figure
+  (92.04% lines overall, measured 12 Dec 2026; 93.42% was the Step 10 figure
   under vitest 3). Tests run offline with fake embeddings.
 - **One error shape.** Every endpoint returns the same error
   format: `{error:{code,message,details}}`.
@@ -54,8 +54,8 @@ Open http://localhost:5173. Seed demo data (22 documents,
 node server/scripts/seed-demo.js --queries
 ```
 
-On first use the models download once (MiniLM cache 97 MB,
-CLIP cache 595 MB). See the README and `docs/setup.md` for the
+On first use the models download once (fp32 cache 667 MB
+measured; `MODEL_DTYPE=q8` about 180 MB). See the README and `docs/setup.md` for the
 full setup, including the normal path with a local MongoDB.
 
 ### Known limitations

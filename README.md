@@ -17,12 +17,12 @@ You need Node.js 20+ and npm. You do not need a local MongoDB for this path.
 ```bash
 git clone https://github.com/deepanmpc/Vault-Search.git
 cd Vault-Search
-npm install
-cp server/.env.example server/.env
-cp client/.env.example client/.env
+npm install && npm run setup
 ```
 
-Set a real `JWT_SECRET` in `server/.env` before you start. The example value is rejected on purpose. Then start the API and the client in two terminals:
+`npm run setup` creates both `.env` files and generates a random
+`JWT_SECRET`. It never overwrites an existing file. Then start the API
+and the client in two terminals:
 
 ```bash
 # Terminal 1 — API on an in-memory MongoDB (data resets when it stops)
@@ -120,7 +120,7 @@ The ingestion diagram, the ER diagram and the full explanation are in [docs/arch
 |---|---|---|
 | Runtime | Node.js 20+ (ESM) | One language on server and client; no TypeScript build step |
 | API | Express 4 | `app.js` builds the app and `server.js` owns listen, so tests import the app |
-| Database | MongoDB 7 + Mongoose 8 | Works on plain local MongoDB; no external vector database |
+| Database | MongoDB 7 + Mongoose 9 | Works on plain local MongoDB; no external vector database |
 | Search models | Transformers.js, local | MiniLM 384-d for text; CLIP 512-d for images; no API keys |
 | Queue | p-queue, concurrency 1 | Embedding uses CPU, so one job at a time is fastest |
 | Fusion | Reciprocal Rank Fusion | Rank needs no score calibration between the three lists |
@@ -185,7 +185,7 @@ API routes, error codes and the result shape: [docs/api.md](docs/api.md). The fu
 ## Testing
 
 - Server: 249 tests in 19 files. Client: 37 tests in 6 files.
-- Coverage: 92.29% of lines overall, with gates at 80% lines in `src/services` and `src/middleware` (75% overall).
+- Coverage: 92.04% of lines overall (measured 12 Dec 2026: [docs/measurements.md](docs/measurements.md)), with gates at 80% lines in `src/services` and `src/middleware` (75% overall).
 - Tests are offline and deterministic: embeddings are faked, MongoDB runs in memory per file, and no model download or network is needed.
 - Run: `npm test` (server + client, about 30 s for server).
 - Also: `npm run lint`, `npm run coverage --workspace server`, and `npm run build`.
@@ -252,17 +252,20 @@ Five concrete tasks (full detail in `CODE0_LOG.md`):
 
 1. **Step 4 — embedding service against the real library.** Task: wire `@huggingface/transformers`, pdf-parse v2 and sharp. How it helped: produced `extractionService`, `chunkingService`, `embeddingService`, `similarity`, `imageService` and offline unit tests in one pass. Verified independently: read the installed package types (pdf-parse v2 is a `PDFParse` class, not the v1 function; the combined CLIP model refuses text-only input, so text and vision encoders load separately), ran the real-model smoke script (384-d/512-d vectors, sane similarities). Outcome: lazy, once-only model loading with real status on `/api/health`. Commit: `aa83b85`. What I changed from the first draft: the combined CLIP model refused text-only input, so I loaded the text and vision encoders separately; I also set pdf-parse `pageJoiner: ''`, because v2 adds a "-- 1 of 1 --" marker that made a blank PDF look non-empty.
 2. **Step 6 — hybrid search + RRF.** Task: three ranked lists with rank fusion, filters, find-similar, demo seed. How it helped: first draft of `searchService` plus fusion/search tests. Verified independently: the seed run exposed a real ranking bug — RRF added a point per chunk, so long documents outranked better single matches; fixed with a per-list seen set and a unit test, then checked five real-model queries end to end (Step 6, recorded in `CODE0_LOG.md`). Commit: `47700c2`. What I changed from the first draft: RRF added one point per matching chunk, so long documents won on count, not quality; I added a per-asset seen set per list (one rank per file per list) and a unit test that proves it.
-3. **Step 10 — server test completeness.** Task: audit coverage against the spec, add v8 coverage gates, make the suite deterministic. How it helped: new table-driven suites (`access`, `isolation`, `errors`, `upload`) and helpers. Verified independently: full runs (249 tests; the Step 10 log records three identical runs), plus reading each failure — two were test bugs (empty PATCH body answering 400 before the 404 check; `instanceof` across two `AppError` copies after `vi.resetModules()`), no production bug. Commit: `cdc0557`. Coverage: 93.42% lines was measured at Step 10 under vitest 3; the current figure is 92.29% under vitest 4. What I rejected from the first draft: two new tests failed for test reasons, not product reasons; I fixed the tests and changed no production code.
-4. **Step 11 — client tests and hardening.** Task: 37 client tests plus a security/UX pass. How it helped: drafted the suites and the audit. Verified independently: fresh `npm ci` run; live cross-tenant calls (org B → 404 for asset, file, thumbnail); 2,000-chunk latency measurement (~30–40 ms; Step 11 `tookMs` 40/33/30, recorded in `CODE0_LOG.md` and `docs/design-qa.md`). Commit: `75c4836`. What I changed from the first draft: my new env rule dropped `NODE_ENV`, which silently broke the test rate-limit skip; I restored it and pinned a 32-char test secret. Two suites also reached a real model download and timed out offline; they now inject the fake embedder like the search suite.
+3. **Step 10 — server test completeness.** Task: audit coverage against the spec, add v8 coverage gates, make the suite deterministic. How it helped: new table-driven suites (`access`, `isolation`, `errors`, `upload`) and helpers. Verified independently: full runs (249 tests; the Step 10 log records three identical runs), plus reading each failure — two were test bugs (empty PATCH body answering 400 before the 404 check; `instanceof` across two `AppError` copies after `vi.resetModules()`), no production bug. Commit: `cdc0557`. Coverage: 93.42% lines was measured at Step 10 under vitest 3; the current figure is 92.04% under vitest 4 (12 Dec 2026). What I rejected from the first draft: two new tests failed for test reasons, not product reasons; I fixed the tests and changed no production code.
+4. **Step 11 — client tests and hardening.** Task: 37 client tests plus a security/UX pass. How it helped: drafted the suites and the audit. Verified independently: fresh `npm ci` run; live cross-tenant calls (org B → 404 for asset, file, thumbnail); 2,000-chunk latency measurement re-run 12 Dec 2026 at 1,794 chunks: 68–165 ms per query ([docs/measurements.md](docs/measurements.md)). Commit: `75c4836`. What I changed from the first draft: my new env rule dropped `NODE_ENV`, which silently broke the test rate-limit skip; I restored it and pinned a 32-char test secret. Two suites also reached a real model download and timed out offline; they now inject the fake embedder like the search suite.
 5. **Step 12 — documentation (this README).** Task:
    restructure docs into the required order with flows, ER
    summary and honest limitations. How it helped: draft
    structure and tables. Verified independently: every
    number and credential was read from the repo or
-   re-measured (coverage 92.29% lines after fixing the
+   re-measured (coverage 92.04% lines on 12 Dec 2026 after fixing the
    `@vitest/coverage-v8` hoisting so `npm run coverage`
    resolves from the root vitest; seed counts 22 docs +
-   2 notes + 10 images; model cache sizes measured on disk: MiniLM 97 MB, CLIP 595 MB). Coverage history: 93.42% was the Step 10 figure under vitest 3; 92.29% is current. Commit: `6c6535b`.
+   2 notes + 10 images; model sizes measured on disk in
+   [docs/measurements.md](docs/measurements.md)). Coverage
+   history: 93.42% was the Step 10 figure under vitest 3;
+   92.04% is current. Commit: `6c6535b`.
    All screenshots and the demo GIF are present
    (capture script: `scripts/capture-media.mjs`).
 

@@ -4,6 +4,22 @@ All notable changes to VaultSearch are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Dependencies: mongoose 9.13.4 and react-router-dom 7.18.7. No code
+  changes were needed. `npm audit` now reports 0 vulnerabilities
+  [7df1889, merge 1cf04c8].
+- Quantized lite models: `MODEL_DTYPE=q8` downloads 179.5 MB instead of
+  699.1 MB (measured). Top-1 results on the 5 seeded queries unchanged.
+  Detail: [docs/model-benchmarks.md](docs/model-benchmarks.md). [a3b7d20]
+- One-command env setup: `npm run setup` creates `server/.env` and
+  `client/.env` with a generated `JWT_SECRET`, never overwriting.
+- Measured numbers with rerun commands: [docs/measurements.md](docs/measurements.md).
+- Docker Compose, CI image builds, screenshots, demo walkthrough
+  [acb85e5, c4dcee6, ecfcb07].
+- Design Q&A trimmed to key decisions with file and function names:
+  [docs/design-qa.md](docs/design-qa.md).
+
 ## [1.0.0] - 2026-12-12
 
 First release. VaultSearch is a MERN app for semantic search in a

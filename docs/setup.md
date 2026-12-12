@@ -11,9 +11,13 @@ Install and configure:
 
 ```bash
 npm install
-cp server/.env.example server/.env
-cp client/.env.example client/.env
+npm run setup
 ```
+
+`npm run setup` creates `server/.env` and `client/.env` from the examples
+if they are missing and generates a random `JWT_SECRET` for the server.
+It never overwrites a file that already exists. Measured sizes, coverage
+and search latency: [docs/measurements.md](measurements.md).
 
 `server/.env` (all values validated by zod at startup; the server fails fast with every problem listed):
 

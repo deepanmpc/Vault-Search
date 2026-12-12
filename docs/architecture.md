@@ -151,7 +151,7 @@ Indexes: Asset `{orgId, createdAt}`, `{orgId, type}`, `{orgId, tags}`, `{orgId, 
 
 | Choice | Reason | Trade-off |
 | --- | --- | --- |
-| Local Transformers.js models | No API keys, no Python service, works offline after first download | Large first download (MiniLM cache 97 MB, CLIP cache 595 MB) and CPU-bound embedding |
+| Local Transformers.js models | No API keys, no Python service, works offline after first download | Large first download (fp32 cache 667 MB measured; `MODEL_DTYPE=q8` about 180 MB: [measurements](measurements.md)) and CPU-bound embedding |
 | p-queue with concurrency 1 | Embedding is CPU-bound; one job at a time is fastest; dedupe keys stop double work | One queue per process; boot requeue covers restarts |
 | RRF fusion | Rank needs no calibration between MiniLM, CLIP and keyword scores | Thresholds still matter per list (0.25 text, 0.18 image) |
 | In-Node cosine scan | Plain local MongoDB keeps working; ~30–40 ms at 2,000 chunks measured | Brute force; beyond ~10–20k vectors/org move to Atlas Vector Search |
