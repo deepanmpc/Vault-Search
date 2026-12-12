@@ -14,3 +14,5 @@ Server (19 files, 249 tests): deterministic and offline — embeddings replaced 
 Client (6 files, 37 tests, Vitest + Testing Library + jsdom, API mocked at the `api/*` module boundary): Login/Register validation and server-error display, success redirect; ProtectedRoute/AdminRoute redirects (a member never sees Team); UploadDropzone type/size rejection, acceptance and progress; Search page debounce, loading → results → empty → error, URL sync, abort of stale requests, find-similar banner; `useAuthedObjectUrl` create/revoke.
 
 Manual smoke script (not part of CI): `node server/scripts/smoke-embeddings.js` runs the real models once and prints vector dimensions and similarity scores.
+
+Production dependency check (what CI reviewers run): `npm run audit:prod` runs `npm audit --omit=dev`. See `docs/limitations.md` for the current advisories on main and the upgrade branch.
