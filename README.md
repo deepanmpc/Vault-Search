@@ -164,20 +164,41 @@ Manual smoke script (not part of CI): `node server/scripts/smoke-embeddings.js` 
 
 ## Screenshots and demo
 
-Screenshots live in [`docs/screenshots/`](docs/screenshots/) at 1280×900 with the demo seed loaded. Captured by the author and present in the repo:
+All screenshots are 1280×900 with the demo seed loaded, in [`docs/screenshots/`](docs/screenshots/).
 
-- [`login.png`](docs/screenshots/login.png) — `/login` signed out
-- [`search-home.png`](docs/screenshots/search-home.png) — `/` after sign-in
-- [`search-results.png`](docs/screenshots/search-results.png) — `/?q=invoice payment terms`: count, `tookMs`, highlighted snippets, Meaning/Keyword badges
-- [`search-images.png`](docs/screenshots/search-images.png) — `/?q=red circular logo&type=image`: image grid
-- [`search-similar.png`](docs/screenshots/search-similar.png) — `/search?similar=<id>`: "Similar to:" banner
-- [`search-empty.png`](docs/screenshots/search-empty.png) — no-match query: "No matches" panel
-- [`library-grid.png`](docs/screenshots/library-grid.png) — `/library`: stats, dropzone, grid view
-- [`team.png`](docs/screenshots/team.png) — `/team` as admin: members and add-member form
-- [`asset-detail-image.png`](docs/screenshots/asset-detail-image.png) — an image asset detail page
-- [`asset-detail-document.png`](docs/screenshots/asset-detail-document.png) — a document asset detail page
+**Sign in** — the split login page ([`login.png`](docs/screenshots/login.png)):
 
-Still TODO before submission: `register.png`, `member-blocked.png`, `library-list.png`, `upload-progress.png`, `new-note.png`, `asset-detail-pdf.png`, `asset-failed.png`. The capture list is in [`docs/screenshots/README.md`](docs/screenshots/README.md).
+![Sign-in page](docs/screenshots/login.png)
+
+**Search by meaning** — `/?q=invoice payment terms` shows the result count, search time, highlighted text, and why each result matched ([`search-results.png`](docs/screenshots/search-results.png)):
+
+![Search results for invoice payment terms](docs/screenshots/search-results.png)
+
+**Find images by description** — `/?q=red circular logo&type=image` returns matching pictures ([`search-images.png`](docs/screenshots/search-images.png)):
+
+![Image search for red circular logo](docs/screenshots/search-images.png)
+
+**Find similar** — from any asset page, "Find similar" shows nearby assets ([`search-similar.png`](docs/screenshots/search-similar.png)):
+
+![Find similar results](docs/screenshots/search-similar.png)
+
+**Library** — stats, upload area, and grid view; uploads process in the background ([`library-grid.png`](docs/screenshots/library-grid.png)):
+
+![Library page](docs/screenshots/library-grid.png)
+
+**Asset details** — preview, edit form, and processing status for a document ([`asset-detail-document.png`](docs/screenshots/asset-detail-document.png)) and an image ([`asset-detail-image.png`](docs/screenshots/asset-detail-image.png)):
+
+![Document asset detail](docs/screenshots/asset-detail-document.png)
+
+![Image asset detail](docs/screenshots/asset-detail-image.png)
+
+**Team admin** — members list and add-member form ([`team.png`](docs/screenshots/team.png)):
+
+![Team page](docs/screenshots/team.png)
+
+Also present: [`search-home.png`](docs/screenshots/search-home.png) (search home after sign-in) and [`search-empty.png`](docs/screenshots/search-empty.png) (no-results panel).
+
+Still TODO: `register.png`, `member-blocked.png`, `library-list.png`, `upload-progress.png`, `new-note.png`, `asset-detail-pdf.png`, `asset-failed.png`. The capture list is in [`docs/screenshots/README.md`](docs/screenshots/README.md).
 
 Demo GIF/video: TODO — record a short walkthrough (upload → search by meaning → image search → find similar) as `docs/screenshots/demo.gif` or link a video here. Until then, run the seed and click through: the five `--queries` searches are a good script.
 
